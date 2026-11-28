@@ -2,3 +2,5 @@
 .githooks/* text eol=lf
 skills/repo-integrity/manifest.txt text eol=lf
 .worktreeinclude text eol=lf
+skills/repo-integrity/context-budget.txt text eol=lf
+skills/repo-integrity/protocol-steps.txt text eol=lf

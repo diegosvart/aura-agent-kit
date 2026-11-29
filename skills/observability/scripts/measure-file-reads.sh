@@ -18,10 +18,11 @@
 # duplican el contenido y se ignoran):
 #   - Un Read es un tool_use de nombre `Read`; su costo es el tool_result con el mismo
 #     tool_use_id (el resultado puede estar escrito una linea antes que su tool_use: se
-#     asocia por id sin depender del orden, anomalia observada en transcripts reales). tokens_est = floor(caracteres_del_resultado / 4) por lectura; si el resultado
-#     es una lista de bloques, los caracteres son la suma de los bloques de tipo `text`. Es un
-#     LIMITE INFERIOR (no incluye overhead de formato ni imagenes). Un Read sin tool_result no
-#     se cuenta (no hay costo observable).
+#     asocia por id sin depender del orden, anomalia observada en transcripts reales).
+#     tokens_est = floor(caracteres_del_resultado / 4) por lectura; si el resultado es una lista
+#     de bloques, los caracteres son la suma de los bloques de tipo `text`. Es un LIMITE
+#     INFERIOR (no incluye overhead de formato ni imagenes). Un Read sin tool_result no se
+#     cuenta (no hay costo observable).
 #   - Relectura = toda lectura 2+ del mismo file_path (barras normalizadas a `/`).
 #   - Ciclo de vida = basename session_start*.md, session_end*.md o task_start.md.
 #     SESSION_START_READ / SESSION_END_READ cubren solo session_start.md / session_end.md

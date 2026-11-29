@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# measure-file-reads.Tests.sh — Tests para measure-file-reads.sh (Issue #395, casos R1-R11)
+# measure-file-reads.Tests.sh — Tests para measure-file-reads.sh (Issue #395, casos R1-R17)
 #
 # TDD (P3): este archivo se escribio ANTES de que existiera measure-file-reads.sh; la fase RED
 # se verifico corriendolo sin el script (todos los casos deben fallar) y recien despues se
@@ -202,6 +202,20 @@ report "R11 python3 stub: stderr 'python3 no disponible', exit 1" $ok
 assert_lines "R13 resultado antes del tool_use igual se contabiliza" reads-out-of-order.jsonl \
     "READ 100 1 docs/out-of-order.md" \
     "TOTAL_READ_TOKENS_EST 100"
+
+# --- R14: el JSON del hook solo cuenta en texto inyectado; tool_result de Bash o texto del asistente no ---
+assert_lines "R14 JSON del hook dentro de tool_result de Bash y de texto del asistente no cuenta" reads-hook-e.jsonl     "ANNEX_TRIGGER_STATS hook_json=absent harness_update_available=absent repo_integrity_nonempty=absent"
+
+# --- R15: FINDING por cada disparador y su negativo ---
+assert_lines "R15a repo_integrity con contenido dispara FINDING del anexo warnings" reads-annex-integrity.jsonl     "FINDING ANNEX-TRIGGER-WITHOUT-READ: protocols/session_start_warnings.md (disparador repo_integrity_nonempty=true activo y el anexo no se leyó)"
+assert_lines "R15b hook_json=absent dispara FINDING del anexo fallback" reads-annex-fallback.jsonl     "FINDING ANNEX-TRIGGER-WITHOUT-READ: protocols/session_start_fallback.md (disparador hook_json=absent activo y el anexo no se leyó)"
+assert_no_line_matching "R15c hook presente y sin alertas: ni fallback ni warnings emiten FINDING" reads-annex-quiet.jsonl '^FINDING '
+
+# --- R16: mediana (no media) de AGENT_PROMPTS: 100/150/1000 caracteres -> 150 (la media daria 416) ---
+assert_lines "R16 AGENT_PROMPTS usa la mediana con prompts asimetricos" reads-agents-skew.jsonl     "AGENT_PROMPTS 3 150"
+
+# --- R17: lineas duplicadas del mismo tool_use (sesion reanudada) no se cuentan dos veces ---
+assert_lines "R17 tool_use duplicado (mismo id) cuenta una sola vez: Read, Agent y mem_context" reads-duplicate.jsonl     "READ 100 1 docs/dup.md"     "TOTAL_READ_TOKENS_EST 100"     "AGENT_PROMPTS 1 60"     "CALLS mem_context=1 mem_get_observation=0 mem_session_summary=0 current_session_write=0 session_end_gather=0"
 
 # --- Sin escrituras: el script solo emite a stdout/stderr ---
 before="$(find "$FIXTURES_DIR" "$SCRIPT_DIR" -type f | sort | md5sum)"

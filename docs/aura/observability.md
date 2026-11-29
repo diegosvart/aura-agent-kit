@@ -48,6 +48,52 @@ repetida?", comparar los 3 ejes antes/después — no solo el total de tokens. V
 
 ---
 
+## Medición de lecturas (`measure-file-reads.sh`, Issue #395)
+
+`/usage` y `sessions.jsonl` miden lo que **genera** el agente; no dicen cuánto **entra** por
+`Read`. `skills/observability/scripts/measure-file-reads.sh` lo estima a partir de un
+transcript (`~/.claude/projects/<proyecto>/<session_id>.jsonl`):
+
+```
+bash skills/observability/scripts/measure-file-reads.sh <transcript.jsonl>
+```
+
+Se corre desde Git Bash (no desde el relay de WSL), solo escribe a stdout/stderr y no está
+cableado a hooks. Salida, una línea por dato y en este orden:
+
+| Línea | Significado |
+|---|---|
+| `READ <tokens> <n> <ruta>` | por archivo, tokens descendentes |
+| `TOTAL_READ_TOKENS_EST` / `REREAD_TOKENS_EST` | total y suma de las lecturas 2+ del mismo `file_path` |
+| `LIFECYCLE_PROTOCOL_TOKENS_EST` | `session_start*`, `session_end*`, `task_start` |
+| `SESSION_START_READ` / `SESSION_END_READ` | `<tokens> <n_lecturas>` de `session_start.md` / `session_end.md` |
+| `ANNEX_READS <ruta> <n>` | lecturas de `session_start_*.md` / `session_end_*.md` |
+| `ANNEX_TRIGGER_STATS` | `hook_json`, `harness_update_available`, `repo_integrity_nonempty` del JSON del hook de inicio |
+| `AGENT_PROMPTS <n> <mediana>` | llamadas a `Agent` y mediana de caracteres de su `prompt` |
+| `READ_BEFORE_DELEGATE <n>` | `Agent` cuyo prompt nombra un archivo ya leído/escrito (indicador, no veredicto) |
+| `CALLS ...` | `mem_context`, `mem_get_observation`, `mem_session_summary`, escrituras de `current-session.json`, `session-end-gather.ps1` |
+| `FINDING ANNEX-TRIGGER-WITHOUT-READ: <anexo> (...)` | el protocolo menciona un anexo, su disparador está activo y no se leyó |
+
+**Limitaciones:**
+
+- `tokens_est = floor(caracteres del tool_result / 4)` por lectura: es un **límite inferior**
+  (sin overhead de formato ni imágenes) y no equivale a lo que muestra `/context`. El factor
+  real bytes/token de resultados de `Read` se calibra con la medición manual M0 del Issue #395
+  (sesión interactiva con `/context`), no con este script.
+- El `Read` tiene un tope por llamada (se observó un corte a 25.000 tokens): una lectura
+  truncada se mide truncada.
+- `ANNEX_TRIGGER_STATS` solo mira texto inyectado (ni mensajes del asistente ni resultados de
+  herramientas): los protocolos nombran esas claves en su prosa y un `Read` de ellos
+  marcaría siempre `hook_json=present`. Sin hook en el transcript sale `absent`.
+- Las líneas `api-request*` del transcript duplican el contenido y se ignoran; el
+  `tool_result` se asocia por `tool_use_id` aunque venga escrito antes que su `tool_use`.
+- Un `Read` sin `tool_result` no se cuenta. `python3` ausente o stub de la tienda de Windows
+  termina con `ERROR: python3 no disponible` (exit 1), igual que un transcript vacío o inexistente.
+- La salida lleva rutas reales: nunca versionarla ni publicarla tal cual (repo público). Para
+  informar una baseline, solo agregados numéricos (`.claude/rules/sensitive-data-safety.md`).
+
+---
+
 ## Dónde va la evidencia de cada caso real
 
 Este doc es referencia estable — no un log. **No agregar acá números de sesiones

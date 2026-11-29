@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0014", "name": "Read", "input": {"file_path": "docs/a.md"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0014", "type": "tool_result", "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}, "toolUseResult": {"type": "text", "file": {"filePath": "docs/a.md", "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}

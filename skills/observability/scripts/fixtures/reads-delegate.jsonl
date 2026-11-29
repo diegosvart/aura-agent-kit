@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0021", "name": "Read", "input": {"file_path": "docs/aura/specs/x-design.md"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0021", "type": "tool_result", "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}, "toolUseResult": {"type": "text", "file": {"filePath": "docs/aura/specs/x-design.md", "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0022", "name": "Agent", "input": {"prompt": "Revisa la spec x-design.md y resume los riesgos."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0022", "type": "tool_result", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0023", "name": "Agent", "input": {"prompt": "Lista las ramas locales sin mergear."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0023", "type": "tool_result", "content": "ok"}]}}

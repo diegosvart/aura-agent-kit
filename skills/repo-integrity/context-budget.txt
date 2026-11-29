@@ -1,0 +1,12 @@
+# Presupuesto de contexto (check-context-budget.sh, Issue #396, Epic #358). Formato:
+#   <ruta> <max_bytes>        -> tope de tamano (bytes sin \r) de un archivo
+#   @imported-total <max>     -> tope de la suma de lo que ya se carga siempre: @import de
+#                                CLAUDE.md (fuera de backticks) + .claude/rules sin `paths:`
+#   @log <nombre>             -> log que no se debe leer sin limite (limit / ultimas N)
+# Ratchet: valores = tamanos medidos al implementar, redondeados hacia arriba a multiplos de
+# 100 B; un incremento que recorte texto baja su tope en su propio PR.
+protocols/session_start.md 30300
+protocols/session_end.md 17700
+protocols/task_start.md 5400
+@imported-total 58600
+@log project-log.md

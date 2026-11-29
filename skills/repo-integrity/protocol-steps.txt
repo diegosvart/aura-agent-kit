@@ -1,0 +1,16 @@
+# Pasos y marcadores que deben seguir en el propio archivo de cada protocolo de ciclo de vida
+# (check-context-budget.sh, Issue #396). Formato:
+#   step <ruta> <ids...>      -> exige un encabezado "## Paso <id>" por cada id
+#   marker <ruta> <texto>     -> exige el texto literal en el propio archivo (no en un anexo)
+step protocols/session_start.md 0 1 2 3 3.5 3.6 4 5 6
+marker protocols/session_start.md Gate de Clasificación de Repo
+marker protocols/session_start.md Gate de Trabajo Stranded
+marker protocols/session_start.md Gate de Datos Sensibles
+marker protocols/session_start.md mem_context
+marker protocols/session_start.md mem_get_observation
+marker protocols/session_start.md DETENER
+step protocols/session_end.md 1 2 4 5 6 7 8 9 10 10.5
+marker protocols/session_end.md branch_protected
+marker protocols/session_end.md mem_session_summary
+marker protocols/session_end.md current-session.json
+marker protocols/session_end.md session-end-gather.ps1

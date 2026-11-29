@@ -113,6 +113,33 @@ Incluir esta línea en el bloque de "Salud de Ramas" del Paso 6.
 
 ---
 
+## Chequeo de presupuesto de contexto (bajo demanda)
+
+Independiente del chequeo de trabajo stranded. **No** se invoca desde `session_start` ni desde
+hooks: se corre a mano (P7) cuando se edita un protocolo o se quiere ver cuánto contexto
+consume el arranque.
+
+```bash
+bash skills/repo-integrity/scripts/check-context-budget.sh [--strict]
+```
+
+Informativo: stdout vacío si todo está en orden; con `--strict`, exit 1 si hubo hallazgos.
+Fail-open si faltan `context-budget.txt` o `protocol-steps.txt` (ambos en este directorio).
+
+| Hallazgo | Significa |
+|----------|-----------|
+| `OVERSIZE: <ruta> <n>B > <max>B` | Un protocolo (o `@imported-total`, la suma de lo que ya se carga siempre) superó su tope. Ratchet: un PR que recorta texto baja su tope; subirlo exige justificarlo dentro del presupuesto. |
+| `REREAD-IMPORTED: <archivo>:<línea>: <ruta>` | Una instrucción manda leer algo que `CLAUDE.md` ya importa. Se silencia con `ya importado` / `ya cargado` en la misma línea. |
+| `UNBOUNDED-READ: <archivo>:<línea>: <log>` | Un ítem que empieza con un `@log` (hoy `project-log.md`) sin `limit` ni "últimas N". |
+| `MISSING-STEP` / `MISSING-MARKER` | Falta un `## Paso <id>` o un texto literal (ej. `DETENER`, un gate) en el propio protocolo, no en un anexo. |
+| `ANNEX-UNREFERENCED: <anexo>` | Existe `protocols/session_{start,end}_*.md` que el protocolo núcleo no nombra. |
+
+Los chequeos son estáticos: no saben si el agente leerá un anexo en tiempo de ejecución (eso solo
+se detecta por muestreo de transcripts). Un bloque de código (``` o ~~~) no se revisa. Los
+umbrales viven en `context-budget.txt`; los pasos y marcadores esperados, en `protocol-steps.txt`.
+
+---
+
 ## Errores comunes
 
 | Error | Solución |

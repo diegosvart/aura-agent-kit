@@ -1,6 +1,6 @@
 ---
 name: observability
-description: Tres modos. (1) Automático por sesión — process-session.sh calcula output_tokens, tool_uses por categoría, duration_ms y delegation_rate (Issue #179) y appendea a sessions.jsonl; invocado desde el Paso 3.5 de protocols/session_start.md. (2) Bajo demanda agregado — session-report.sh (Issue #265) lee sessions.jsonl completo o un rango filtrado y produce un informe con delegation_rate acumulado, tendencias de tokens/duración y distribución de tool_uses; nunca automático. (3) Resumen de loop — loop-summary.sh (Issue #304) agrega un batch específico de sesiones (por lista de session_id o rango) tras correr varios subagentes/forks en paralelo; nunca automático.
+description: Cuatro modos. (1) Automático por sesión — process-session.sh calcula output_tokens, tool_uses por categoría, duration_ms y delegation_rate (Issue #179) y appendea a sessions.jsonl; invocado desde el Paso 3.5 de protocols/session_start.md. (2) Bajo demanda agregado — session-report.sh (Issue #265) lee sessions.jsonl completo o un rango filtrado y produce un informe con delegation_rate acumulado, tendencias de tokens/duración y distribución de tool_uses; nunca automático. (3) Resumen de loop — loop-summary.sh (Issue #304) agrega un batch específico de sesiones (por lista de session_id o rango) tras correr varios subagentes/forks en paralelo; nunca automático. (4) Lecturas de archivos — measure-file-reads.sh (Issue #395) estima los tokens que una sesión gastó en Read (por archivo, relecturas, protocolos de ciclo de vida) a partir de un transcript; solo bajo demanda.
 ---
 
 # Skill — Observability
@@ -12,6 +12,8 @@ description: Tres modos. (1) Automático por sesión — process-session.sh calc
 >   `docs/aura/specs/2026-09-13-session-behavior-report-design.md`.
 > - `skills/observability/scripts/loop-summary.sh` — resumen de un **loop puntual** (batch de
 >   subagentes/forks), por lista de `session_id` o rango de tiempo (Issue #304).
+> - `skills/observability/scripts/measure-file-reads.sh` — tokens estimados gastados en `Read`
+>   por **un transcript** (Issue #395, parte del Epic #358).
 >
 > **Invocado por:** `protocols/session_start.md` Paso 3.5 corre `process-session.sh`
 > automáticamente (fail-open, silencioso si no hay datos), como reporte de la sesión anterior
@@ -22,7 +24,7 @@ description: Tres modos. (1) Automático por sesión — process-session.sh calc
 
 ## Cuándo Activar
 
-Hay **tres modos**, con triggers distintos — no confundir el de uno con el otro:
+Hay **cuatro modos**, con triggers distintos — no confundir el de uno con el otro:
 
 ### Modo 1 — automático por sesión (`process-session.sh`)
 
@@ -74,6 +76,22 @@ Hay **tres modos**, con triggers distintos — no confundir el de uno con el otr
 - Si se quiere conservar el resumen más allá de la sesión actual: publicarlo como Artifact
   (privado por defecto) o guardar los puntos relevantes en Engram — nunca commitearlo (mismo
   motivo que Modo 2).
+
+### Modo 4 — lecturas de archivos (`measure-file-reads.sh`, Issue #395)
+
+- **Únicamente bajo demanda**, para decidir con datos (y no por percepción) cuánto lee el
+  harness y comprobar el efecto de cada recorte de contexto del Epic #358, sin depender de
+  `/context` (que mezcla Engram, `gh` y conversación). **Nunca automático** ni cableado a hooks.
+- Uso: `bash skills/observability/scripts/measure-file-reads.sh <transcript.jsonl>` (desde Git
+  Bash). Salida: líneas `READ`, `TOTAL_READ_TOKENS_EST`, `REREAD_TOKENS_EST`,
+  `LIFECYCLE_PROTOCOL_TOKENS_EST`, `SESSION_START_READ`, `SESSION_END_READ`, `ANNEX_READS`,
+  `ANNEX_TRIGGER_STATS`, `AGENT_PROMPTS`, `READ_BEFORE_DELEGATE`, `CALLS` y `FINDING` a
+  **stdout**; nunca escribe archivos.
+- `tokens_est` = caracteres del `tool_result` de cada `Read` ÷ 4: es un **límite inferior**.
+  Contrato completo, definiciones y limitaciones: `docs/aura/observability.md` → "Medición de
+  lecturas".
+- La salida contiene rutas reales del transcript: no commitearla. Un resumen versionable o
+  publicable lleva solo agregados numéricos (ver `.claude/rules/sensitive-data-safety.md`).
 
 ---
 

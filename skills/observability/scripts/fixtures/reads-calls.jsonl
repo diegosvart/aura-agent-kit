@@ -1,0 +1,12 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0005", "name": "mcp__plugin_engram_engram__mem_context", "input": {"project": "demo"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0005", "type": "tool_result", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0006", "name": "mcp__plugin_engram_engram__mem_get_observation", "input": {"project": "demo"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0006", "type": "tool_result", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0007", "name": "mcp__plugin_engram_engram__mem_session_summary", "input": {"project": "demo"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0007", "type": "tool_result", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0008", "name": "Write", "input": {"file_path": ".agent/memory/current-session.json", "content": "{}"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0008", "type": "tool_result", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0009", "name": "Bash", "input": {"command": "pwsh -File .claude/hooks/session-end-gather.ps1"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0009", "type": "tool_result", "content": "ok"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_0010", "name": "Write", "input": {"file_path": "docs/other.json", "content": "{}"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"tool_use_id": "toolu_0010", "type": "tool_result", "content": "ok"}]}}

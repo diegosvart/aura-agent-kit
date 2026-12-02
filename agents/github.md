@@ -367,6 +367,11 @@ skills/agentic-dev-loop/scripts/cut-release.sh tag <owner>/<repo> vX.Y.Z <releas
 skills/agentic-dev-loop/scripts/cut-release.sh sync-back <owner>/<repo> vX.Y.Z
 # -> abre el PR de sync-back main -> develop, imprime su número. Mergear antes de seguir.
 
+# 4b. Tras mergear el sync-back (obligatorio): comprobar que el tag es ancestro de develop.
+skills/agentic-dev-loop/scripts/cut-release.sh verify <owner>/<repo> vX.Y.Z
+# -> exit 0 e imprime `git describe --tags origin/develop`; exit 1 si el sync-back se mergeó
+#    como squash/rebase (rehacerlo con merge commit, ver PR #243).
+
 # 5. Regenerar el grafo "cerebro" (idea [022]) — solo si hay acceso local al checkout de
 #    aura-harness-diagrams:
 #    - Bumpear el submodule `.aura` de aura-harness-diagrams al tag recién publicado.
@@ -390,8 +395,12 @@ derivado en otro repo. Es un paso mejor-esfuerzo (depende de acceso local a ese 
 siempre disponible en la sesión que corta el release), pero el fallback `TODO:` explícito
 evita que el gap quede invisible.
 
-**Verificar al final:** `git describe --tags <develop HEAD>` debe resolver contra el tag recién
-creado, no contra uno anterior.
+**Método de merge de los PRs de release (Issue #394):** el promote (`develop` → `main`) y el
+sync-back (`main` → `develop`) se mergean **solo con `gh pr merge <N> --merge`** (squash o rebase
+rompen la ancestría del tag). El hook `.claude/hooks/pr-merge-gate.ps1` bloquea cualquier otro
+método, `--admin`, `--auto` en PRs normales y las vías `gh api`/GraphQL de merge. Reglas,
+bypass y residuos: `.claude/rules/merge-gate.md`. El paso 4b (`verify`) es la verificación
+final: reemplaza el chequeo manual de `git describe`.
 
 **Nota sobre `git-guard.ps1`:** el paso 3 publica el tag estando parado en `main` (rama
 protegida), pero no hace falta ninguna excepción en el hook — `PreToolUse` solo inspecciona el
@@ -411,6 +420,10 @@ siendo `.githooks/pre-push` (opera sobre el ref real) + branch protection de Git
 > que el usuario dijera una frase de cierre de sesión (`session_end.md`) — poco confiable en
 > la práctica (sesiones que terminan sin frase de cierre no dejaban registro). Se movió el
 > trigger al evento objetivo que el agente controla directamente: el merge mismo.
+
+> **Gate de merge (Issue #394):** `gh pr merge` pasa por `.claude/hooks/pr-merge-gate.ps1`; si
+> lo bloquea, seguir el "Siguiente paso" del mensaje y leer `.claude/rules/merge-gate.md`. No
+> reintentar con `--admin` ni por `gh api`.
 
 Inmediatamente después de un `gh pr merge` exitoso (o al confirmar que un PR ya fue
 mergeado, aunque no lo haya mergeado esta sesión):

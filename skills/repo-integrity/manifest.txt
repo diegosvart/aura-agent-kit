@@ -25,6 +25,7 @@ skills/agentic-dev-loop/SKILL.md
 skills/harness-status/SKILL.md
 commands/harness-status.md
 .claude/rules/sensitive-data-safety.md
+.claude/rules/merge-gate.md
 .claude-plugin/plugin.json
 .claude-plugin/marketplace.json
 AGENTS.local.md #optional

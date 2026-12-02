@@ -58,8 +58,17 @@ tiene el resumen operativo):
   endpoint con barra inicial, URL completa o placeholders); `gh api graphql` con `mergePullRequest` o
   `enablePullRequestAutoMerge` en el texto; `gh api graphql` con la consulta fuera del comando
   (`query=@archivo`, `-F query=@...`, `--input`), que no es inspeccionable. Un `gh api` GET no se
-  toca. Fuera de alcance: una consulta GraphQL construida por expansión del shell.
-- **Alcance de `gh pr merge`:** `--repo`/`-R` hacia otro repo que el `origin` queda fuera.
+  toca. Fuera de alcance: una consulta GraphQL construida por expansión del shell. Ronda 2 del
+  PR #421: un `gh api` no-GET cuyo endpoint se arma por expansión (`EP=...; gh api -X PUT "$EP"`)
+  y puede terminar en la ruta de merge (expansión al final o literal `merge`/`merges`) también
+  bloquea; `gh alias set` con definición que menciona `merge` o lleva expansión, y `gh alias
+  import`, bloquean (un alias puede esconder `pr merge`).
+- **Alcance de `gh pr merge`:** `--repo`/`-R` hacia otro repo que el `origin` queda fuera. El valor
+  se normaliza antes de comparar (se quitan esquema, usuario, host, `.git` y barras finales; sin
+  distinguir mayúsculas; acepta `owner/repo`, `host/owner/repo`, URL https/ssh, `git@host:o/r`, `-R=`
+  y `-Rvalor`): `-R github.com/<origin>` NO saltea el gate. Un `-R` con expansión no se puede
+  comparar y el gate aplica. `-A/--author-email` consume su valor; los booleanos con `=`
+  (`--merge=false`, `-s=true`) se interpretan como cobra/pflag.
 - **Bypass.** Nivel 0: el dueño mergea fuera del agente (UI o su terminal). Nivel 2:
   `AURA_GATE_BYPASS=<motivo, >= 10 caracteres>` en el entorno antes de iniciar Claude Code; saltea
   R1, R4 y `--auto`, no R0; escrito dentro del comando se ignora y el mensaje lo aclara. Nivel 1
@@ -71,13 +80,27 @@ tiene el resumen operativo):
   es un error del agente. Limitación: `log-process-error.sh` usa `CLAUDE_SESSION_ID` y el hook el
   `session_id` de stdin; pueden no coincidir y `check-process-errors.sh` agrupa por `session_id`.
 - **Fail-closed robusto:** todo el procesamiento va en `try/catch`; una excepción, un timeout de
-  `gh` (8 s por llamada, `min(8 s, restante)`), el deadline global de 12 s o una librería faltante
-  bloquean con exit 2 y el motivo por stdout y stderr (con exit 2 el agente ve stderr). Cada target se
-  resuelve una vez. Fail-open solo con stdin ilegible. El bloqueo por "PR sin resolver" aplica solo
-  si la palabra-comando es `gh` (`& gh` incluido): texto citado y heredocs no traban comandos
-  legítimos.
-- **Pre-filtro:** sobre el texto sin comillas, backtick ni backslash; con `$` o backtick presentes no
-  se descarta aunque falte la palabra `gh` (`$G pr merge ...`).
+  `gh` (8 s por llamada, `min(8 s, restante)`), el deadline global de 10 s (el arranque de `pwsh`,
+  ~1,5 s, y las llamadas a git no entran en el cronómetro; con 12 s se podía pasar de los 15 s del
+  cliente, que entonces hace fail-open) o una librería faltante bloquean con exit 2 y el motivo por
+  stdout y stderr (con exit 2 el agente ve stderr). Cada target se resuelve una vez. Fail-open solo
+  con stdin ilegible.
+- **Criterio de evaluación (ronda 2 del PR #421, invierte el de la ronda 1):** las reglas corren
+  solo si la palabra-comando del segmento es `gh` (con subcomando `pr merge`, `api` o `alias`, o
+  indeterminado), un lanzador conocido (`bash/sh/pwsh -c`, `xargs`, `nohup`, `timeout`, `env`,
+  `sudo`, `&`, `eval`, `Start-Process`, `iex`) o una palabra de control (`if`, `do`, `for`,
+  `ForEach-Object`, `{`), o si la palabra queda indeterminada por expansión (`$G pr merge`). Los
+  comandos de texto (`grep`, `rg`, `git`, `echo`, `cat`, `Select-String`, prosa de heredoc o de
+  `--body`) se saltean: `rg "gh pr merge"` ya no resuelve el PR de la rama. Se quitan los cuerpos de
+  heredoc y de here-string `@'...'@` entregados a comandos de texto (si el receptor es un lanzador,
+  el cuerpo se evalúa). Las sustituciones ejecutables (`$(...)`, `<(...)`, y backticks solo en la
+  herramienta `Bash`; en `PowerShell` el backtick es escape) se evalúan recursivamente aun dentro de
+  un comando de texto. Con gh, lanzador o indeterminada, un PR sin resolver bloquea (fail-closed),
+  y un target con variable o sustitución (`$N`, `$(cat n)`, `{}` de `xargs`) se trata como sin
+  resolver sin llamar a gh: el motivo pide usar el número literal.
+- **Pre-filtro:** sobre el texto sin comillas, backtick ni backslash (`merge`, `api`, `graphql` o
+  `alias`); con `$` o backtick presentes no se descarta aunque falte la palabra `gh`
+  (`$G pr merge ...`).
 - **`cut-release.sh verify <owner>/<repo> <version>`:** reusa `check-release-drift.sh` con
   `MAIN_REF=origin/main DEVELOP_REF=origin/develop`; falla si hay DRIFT, falta el tag o
   `git describe --tags --abbrev=0 origin/develop` no es la versión. Paso 4b obligatorio del release.
@@ -121,8 +144,14 @@ tiene el resumen operativo):
   (`gh.exe` o ruta absoluta); editar el hook, `settings.json` o su bloque `env` (`Edit(**)` está
   permitido: recomendación "Ask First" de `permissions.ask` para
   `Edit(.claude/settings*.json)` y `Edit(.claude/hooks/pr-merge-gate*)`, no incluida en este
-  cambio); timeout del cliente, crash o ausencia de `pwsh`; una línea de heredoc que empieza
-  literalmente por `gh pr merge` con el PR sin resolver.
+  cambio); timeout del cliente, crash o ausencia de `pwsh`.
+- **Residuos de la ronda 2:** (1) un alias de `gh` ya existente en `~/.config/gh/config.yml`
+  (`gh m 241`): el gate bloquea crear el alias pero no lee la configuración; (2) intérpretes que no
+  son shell (`python -c`, `node -e`, `make`, `just`, `git -c alias.x=!...`) y `Start-Process gh
+  -ArgumentList "pr merge ..."`: no son comando de texto ni lanzador reconocido; (3) una palabra
+  de texto con `pr merge` sin `gh` delante no se evalúa (decisión de la inversión de criterio: el
+  costo es no cubrir un lanzador desconocido, el beneficio es no trabar `rg`, `grep`, `git log
+  --grep`); (4) un comando de texto con `pr merge` y PR sin resolver se permite.
 - "Enforcement duro real" requiere un status requerido más protección de rama (otro issue del
   Epic) y aun así `enforce_admins: false` lo puede saltar un admin. Este ADR entrega prevención
   contra la omisión del agente, no contra el desvío deliberado de quien controla el entorno.

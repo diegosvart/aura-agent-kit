@@ -21,6 +21,8 @@ regla:
 | `branch-wrong-base` | Se creó una rama desde el HEAD equivocado (ej. desde `main` en vez de `develop`, o desde una rama vieja sin actualizar) |
 | `merge-order` | Un merge/rebase se aplicó en el orden incorrecto, generando conflictos evitables o pisando trabajo |
 | `no-retry-after-rejection` | El usuario rechazó una acción (tool call denegado, PR pedido cambios) y el agente no reintentó con la corrección antes de seguir a otra cosa |
+| `gate-bypass` | Un humano saltó una regla de `pr-merge-gate.ps1` con `AURA_GATE_BYPASS` (nivel 2). Lo escribe el hook, no el agente. Un bypass aprobado por el humano **no** es un "error del agente": no cuenta como falla de proceso, solo se audita (Issue #394) |
+| `gate-block` | `pr-merge-gate.ps1` bloqueó un comando. Lo escribe el hook. No es un error: sirve para detectar falsos positivos del gate (Issue #394) |
 | `other` | Cualquier otro error de proceso real — obliga a una `<descripción>` libre y específica, no genérica |
 
 ## Por qué autodeclarar en el momento, no post-hoc

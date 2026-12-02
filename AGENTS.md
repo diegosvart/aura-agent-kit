@@ -79,6 +79,7 @@ impacta los dos roles a la vez (ver Issue #297/#298 para el hallazgo que motivó
 | Reporte de un plan estratégico | `/plan-report` → `skills/plan-reporting/SKILL.md` → `agents/plan-reporter.md` |
 | Loop de desarrollo + verificación de issues | `/run-dev-loop` → `skills/agentic-dev-loop/SKILL.md` |
 | Manejo de datos sensibles / repo público | `.claude/rules/sensitive-data-safety.md` |
+| Gate de merge | `.claude/rules/merge-gate.md` |
 | Ver / controlar el navegador | `agents/browser-control.md` |
 | Testing E2E/headless de una app web | `agents/browser-testing.md` |
 | Cierre de sesión | `protocols/session_end.md` |

@@ -427,6 +427,241 @@ else
     fail_count=$((fail_count + 1))
 fi
 
+
+# ---------------------------------------------------------------------------------------------
+# Issue #394 -- cut-release.sh verify (C1, C2, C3, C6) y bodies de release (C4)
+# ---------------------------------------------------------------------------------------------
+
+assert_case() {
+    local name="$1" ok="$2" detail="$3"
+    test_count=$((test_count + 1))
+    if [ "$ok" = "1" ]; then
+        echo -e "${GREEN}✓ PASS${NC} — $name"
+        pass_count=$((pass_count + 1))
+    else
+        echo -e "${RED}✗ FAIL${NC} — $name"
+        [ -n "$detail" ] && echo "$detail"
+        fail_count=$((fail_count + 1))
+    fi
+}
+
+# Fixture de release: remoto bare + checkout con main (release commit taggeado v1.0.0) y develop.
+#   mode=ancestor  develop incluye el tag via merge commit (sync-back correcto)
+#   mode=squash    develop recibe un commit equivalente sin ancestria con el tag (squash simulado)
+#   mode=newer     como ancestor, pero develop ya tiene un tag mas nuevo (v1.1.0)
+#   mode=notag     no existe el tag v1.0.0 en ningun lado
+setup_release_fixture() {
+    local dir="$1" mode="$2"
+    mkdir -p "$dir"
+    (
+        cd "$dir" || exit 1
+        git init -q --bare origin.git
+        git init -q work
+        cd work || exit 1
+        git config user.email "test@example.com"
+        git config user.name "Test User"
+        git config core.autocrlf false
+        git remote add origin "$dir/origin.git"
+        git checkout -q -b main
+        echo base > base.txt
+        git add base.txt
+        git commit -q -m "base"
+        git push -q -u origin main
+        git checkout -q -b develop
+        echo dev > dev.txt
+        git add dev.txt
+        git commit -q -m "develop"
+        git push -q -u origin develop
+        git checkout -q main
+        echo release > release.txt
+        git add release.txt
+        git commit -q -m "release"
+        if [ "$mode" != "notag" ]; then
+            git tag -a v1.0.0 -m v1.0.0
+            git push -q origin refs/tags/v1.0.0
+        fi
+        git push -q origin main
+        git checkout -q develop
+        case "$mode" in
+            ancestor|newer|notag)
+                git merge -q main --no-edit
+                ;;
+            squash)
+                echo release > release.txt
+                git add release.txt
+                git commit -q -m "release (squash simulado)"
+                ;;
+        esac
+        if [ "$mode" = "newer" ]; then
+            echo next > next.txt
+            git add next.txt
+            git commit -q -m "feat: siguiente"
+            git tag -a v1.1.0 -m v1.1.0
+            git push -q origin refs/tags/v1.1.0
+        fi
+        git push -q origin develop
+        git checkout -q main
+    ) > /dev/null 2>&1
+}
+
+run_verify_case() {
+    local mode="$1"
+    local dir
+    dir="$(dirname "$SCRIPT_PATH")/.tmp-test-cutrelease-verify-$mode-$$"
+    rm -rf "$dir"
+    setup_release_fixture "$dir" "$mode"
+    (cd "$dir/work" && "$SCRIPT_PATH" verify "fake/repo" "v1.0.0" > "$dir/out.txt" 2>&1; echo $? > "$dir/rc.txt")
+    VERIFY_RC=$(cat "$dir/rc.txt" 2>/dev/null || echo unknown)
+    VERIFY_OUT=$(cat "$dir/out.txt" 2>/dev/null || echo "")
+    rm -rf "$dir"
+}
+
+echo ""
+echo "--- Issue #394 C1: verify con el tag ancestro de origin/develop ---"
+run_verify_case ancestor
+if [ "$VERIFY_RC" = "0" ] && echo "$VERIFY_OUT" | grep -q "^v1.0.0"; then
+    assert_case "C1: verify con tag ancestro: exit 0 e imprime la linea de git describe" 1 ""
+else
+    assert_case "C1: verify con tag ancestro: exit 0 e imprime la linea de git describe" 0 "  Got exit: $VERIFY_RC; output: $VERIFY_OUT"
+fi
+
+echo ""
+echo "--- Issue #394 C2: verify con el tag que no es ancestro (squash simulado) ---"
+run_verify_case squash
+if [ "$VERIFY_RC" = "1" ] && echo "$VERIFY_OUT" | grep -q "merge commit"; then
+    assert_case "C2: verify con squash: exit 1 y el mensaje menciona merge commit" 1 ""
+else
+    assert_case "C2: verify con squash: exit 1 y el mensaje menciona merge commit" 0 "  Got exit: $VERIFY_RC; output: $VERIFY_OUT"
+fi
+
+echo ""
+echo "--- Issue #394 C3: verify sin el tag local ---"
+run_verify_case notag
+if [ "$VERIFY_RC" = "1" ] && echo "$VERIFY_OUT" | grep -qi "no existe"; then
+    assert_case "C3: verify sin el tag: exit 1" 1 ""
+else
+    assert_case "C3: verify sin el tag: exit 1" 0 "  Got exit: $VERIFY_RC; output: $VERIFY_OUT"
+fi
+
+echo ""
+echo "--- Issue #394 C6: verify con tag ancestro pero describe distinto de la version ---"
+run_verify_case newer
+if [ "$VERIFY_RC" = "1" ] && echo "$VERIFY_OUT" | grep -q "v1.1.0"; then
+    assert_case "C6: verify con un tag mas nuevo en develop: exit 1 y reporta el describe real" 1 ""
+else
+    assert_case "C6: verify con un tag mas nuevo en develop: exit 1 y reporta el describe real" 0 "  Got exit: $VERIFY_RC; output: $VERIFY_OUT"
+fi
+
+echo ""
+echo "--- Issue #394 C4: usage() lista verify ---"
+usage_out=$("$SCRIPT_PATH" 2>&1 || true)
+if echo "$usage_out" | grep -q "verify"; then
+    assert_case "C4: usage() incluye el subcomando verify" 1 ""
+else
+    assert_case "C4: usage() incluye el subcomando verify" 0 "  Got: $usage_out"
+fi
+
+# Fake gh que captura el archivo pasado con --body-file y rechaza --body inline.
+write_fake_gh_capture() {
+    local target="$1"
+    cat > "$target" << 'FAKE_GH_CAPTURE_END'
+#!/usr/bin/env bash
+echo "$@" >> "$GH_LOG_FILE"
+if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
+    echo "MERGED"
+    exit 0
+fi
+if [ "$1" = "pr" ] && [ "$2" = "create" ]; then
+    shift 2
+    body=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --body-file) shift; body="${1:-}" ;;
+            --body) echo "FAKE_GH_ERROR: se uso --body inline, debe ser --body-file" >&2; exit 1 ;;
+        esac
+        shift
+    done
+    if [ ! -f "$body" ]; then
+        echo "FAKE_GH_ERROR: falta --body-file valido" >&2
+        exit 1
+    fi
+    cp "$body" "$BODY_CAPTURE_FILE"
+    echo "https://github.com/fake/repo/pull/321"
+    exit 0
+fi
+echo "FAKE_GH_ERROR: invocacion no esperada: gh $*" >&2
+exit 1
+FAKE_GH_CAPTURE_END
+    chmod +x "$target"
+}
+
+echo ""
+echo "--- Issue #394 C4: bodies de changelog-pr, promote y sync-back (--body-file, 5 secciones, Mergear con) ---"
+bodies_dir="$(dirname "$SCRIPT_PATH")/.tmp-test-cutrelease-bodies-$$"
+rm -rf "$bodies_dir"
+setup_release_fixture "$bodies_dir" ancestor
+fake_bin="$bodies_dir/fake_bin"
+mkdir -p "$fake_bin" "$bodies_dir/captured"
+write_fake_gh_capture "$fake_bin/gh"
+real_git_path=$(which git)
+cat > "$fake_bin/git" << FAKE_GIT_BODIES_END
+#!/usr/bin/env bash
+if [ "\$1" = "pull" ]; then
+  exit 0
+fi
+exec "$real_git_path" "\$@"
+FAKE_GIT_BODIES_END
+chmod +x "$fake_bin/git"
+(
+    cd "$bodies_dir/work" || exit 1
+    export PATH="$fake_bin:$PATH"
+    export GH_LOG_FILE="$bodies_dir/gh.log"
+    touch "$GH_LOG_FILE"
+
+    git checkout -q develop
+    printf '%s\n' "## [1.0.0] - 2026-12-02" "- feat: inicial" > CHANGELOG.md
+    git add CHANGELOG.md
+    git commit -q -m "changelog inicial"
+    git push -q origin develop
+    printf '%s\n' "## [1.0.0] - 2026-12-02" "- feat: inicial" "- fix: agregado" > CHANGELOG.md
+
+    export BODY_CAPTURE_FILE="$bodies_dir/captured/changelog.md"
+    "$SCRIPT_PATH" changelog-pr "fake/repo" "v1.0.0" > "$bodies_dir/changelog.out" 2>&1
+    echo $? > "$bodies_dir/changelog.rc"
+
+    export BODY_CAPTURE_FILE="$bodies_dir/captured/promote.md"
+    "$SCRIPT_PATH" promote "fake/repo" "v1.0.0" "320" > "$bodies_dir/promote.out" 2>&1
+    echo $? > "$bodies_dir/promote.rc"
+
+    export BODY_CAPTURE_FILE="$bodies_dir/captured/syncback.md"
+    "$SCRIPT_PATH" sync-back "fake/repo" "v1.0.0" > "$bodies_dir/syncback.out" 2>&1
+    echo $? > "$bodies_dir/syncback.rc"
+) > "$bodies_dir/full.out" 2>&1
+
+source "$(dirname "$SCRIPT_PATH")/lib/validate-pr-body.sh"
+for kind in changelog promote syncback; do
+    rc=$(cat "$bodies_dir/$kind.rc" 2>/dev/null || echo unknown)
+    cap="$bodies_dir/captured/$kind.md"
+    if [ "$rc" != "0" ] || [ ! -f "$cap" ]; then
+        assert_case "C4: $kind sale con 0 y pasa el body por --body-file" 0 "  Got exit: $rc; $(head -c 600 "$bodies_dir/$kind.out" 2>/dev/null)"
+        continue
+    fi
+    if validate_pr_body "$cap" 2> "$bodies_dir/validate.err"; then
+        assert_case "C4: el body de $kind tiene las 5 secciones (validate_pr_body)" 1 ""
+    else
+        assert_case "C4: el body de $kind tiene las 5 secciones (validate_pr_body)" 0 "  $(cat "$bodies_dir/validate.err")"
+    fi
+done
+for kind in promote syncback; do
+    cap="$bodies_dir/captured/$kind.md"
+    if [ -f "$cap" ] && grep -qF 'Mergear con:' "$cap" && grep -qF -- '--merge' "$cap"; then
+        assert_case "C4: el body de $kind lleva la linea fija 'Mergear con' y --merge" 1 ""
+    else
+        assert_case "C4: el body de $kind lleva la linea fija 'Mergear con' y --merge" 0 "  body: $(head -c 600 "$cap" 2>/dev/null)"
+    fi
+done
+rm -rf "$bodies_dir"
+
 echo ""
 echo "=== Resumen de tests ==="
 echo "Total: $test_count"

@@ -96,7 +96,7 @@ rm -rf .git/modules/.aura
 
 # Revertir CLAUDE.md (eliminar bloque entre marcadores aura:begin/end)
 # Eliminar hooks copiados
-rm .claude/hooks/session-start.ps1 .claude/hooks/session-resume.ps1 .claude/hooks/session-end.ps1 .claude/hooks/git-guard.ps1 .claude/hooks/context-guard.ps1 .claude/hooks/sensitive-data-guard.ps1 .claude/hooks/pr-base-guard.ps1
+rm .claude/hooks/session-start.ps1 .claude/hooks/session-resume.ps1 .claude/hooks/session-end.ps1 .claude/hooks/git-guard.ps1 .claude/hooks/context-guard.ps1 .claude/hooks/sensitive-data-guard.ps1 .claude/hooks/pr-base-guard.ps1 .claude/hooks/gh-pr-parse.ps1 .claude/hooks/pr-merge-gate.ps1
 ```
 
 ---
@@ -163,7 +163,7 @@ aura-agent-kit/
 │
 ├── .claude/
 │   ├── settings.json      ← Permisos, registro de hooks y del plugin (enabledPlugins)
-│   ├── hooks/             ← PS1: session-start, session-resume, session-end
+│   ├── hooks/             ← PS1: session-start, session-resume, session-end, git-guard, gh-pr-parse, pr-merge-gate
 │   └── rules/             ← Reglas de comportamiento del agente
 │
 ├── .claude-plugin/

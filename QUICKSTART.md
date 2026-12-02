@@ -96,12 +96,14 @@ Agregar al `.claude/settings.json` de tu proyecto (mergear si ya existe):
       { "matcher": "Bash",       "hooks": [
         { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/git-guard.ps1", "timeout": 5 },
         { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/sensitive-data-guard.ps1", "timeout": 5 },
-        { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/pr-base-guard.ps1", "timeout": 5 }
+        { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/pr-base-guard.ps1", "timeout": 5 },
+        { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/pr-merge-gate.ps1", "timeout": 15 }
       ] },
       { "matcher": "PowerShell", "hooks": [
         { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/git-guard.ps1", "timeout": 5 },
         { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/sensitive-data-guard.ps1", "timeout": 5 },
-        { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/pr-base-guard.ps1", "timeout": 5 }
+        { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/pr-base-guard.ps1", "timeout": 5 },
+        { "type": "command", "command": "pwsh -NonInteractive -File .claude/hooks/pr-merge-gate.ps1", "timeout": 15 }
       ] }
     ],
     "SessionStart": [
@@ -193,11 +195,11 @@ git submodule deinit -f .aura
 git rm -f .aura
 rm -rf .git/modules/.aura
 # Eliminar bloque <!-- aura:begin --> ... <!-- aura:end --> de CLAUDE.md
-rm .claude/hooks/session-start.ps1 .claude/hooks/session-resume.ps1 .claude/hooks/session-end.ps1 .claude/hooks/git-guard.ps1 .claude/hooks/context-guard.ps1 .claude/hooks/sensitive-data-guard.ps1 .claude/hooks/pr-base-guard.ps1 .claude/hooks/shell-quoting.ps1
+rm .claude/hooks/session-start.ps1 .claude/hooks/session-resume.ps1 .claude/hooks/session-end.ps1 .claude/hooks/git-guard.ps1 .claude/hooks/context-guard.ps1 .claude/hooks/sensitive-data-guard.ps1 .claude/hooks/pr-base-guard.ps1 .claude/hooks/shell-quoting.ps1 .claude/hooks/gh-pr-parse.ps1 .claude/hooks/pr-merge-gate.ps1
 ```
 
 **Opción C (solo plugin):**
 ```bash
 claude plugin uninstall aura@aura-agent-kit
-rm .claude/hooks/session-start.ps1 .claude/hooks/session-resume.ps1 .claude/hooks/session-end.ps1 .claude/hooks/git-guard.ps1 .claude/hooks/context-guard.ps1 .claude/hooks/sensitive-data-guard.ps1 .claude/hooks/pr-base-guard.ps1
+rm .claude/hooks/session-start.ps1 .claude/hooks/session-resume.ps1 .claude/hooks/session-end.ps1 .claude/hooks/git-guard.ps1 .claude/hooks/context-guard.ps1 .claude/hooks/sensitive-data-guard.ps1 .claude/hooks/pr-base-guard.ps1 .claude/hooks/gh-pr-parse.ps1 .claude/hooks/pr-merge-gate.ps1
 ```

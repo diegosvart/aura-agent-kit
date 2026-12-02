@@ -261,12 +261,14 @@ fi
 # la presencia de estos hooks criticos. Autofix, no solo warning: mismo criterio que el paso
 # [3/6] (sobreescritura directa de hooks sin confirmacion) porque un hook de seguridad sin
 # registrar es tan grave como uno desactualizado. Parametrizado por nombre de hook (no
-# duplicar el bloque Python por cada hook nuevo) — cubre git-guard.ps1 y
-# sensitive-data-guard.ps1 con la misma función.
+# duplicar el bloque Python por cada hook nuevo) — cubre git-guard.ps1,
+# sensitive-data-guard.ps1 y pr-merge-gate.ps1 con la misma función. Segundo argumento
+# opcional: timeout en segundos del hook (default 5; pr-merge-gate.ps1 usa 15, Issue #394).
 # Deja el resultado en HOOK_SYNC_RESULT (global, no via stdout) — evita mezclar los echo de
 # progreso con el valor devuelto cuando se llama desde $(...).
 sync_pretooluse_hook() {
   local hook_name="$1"
+  local hook_timeout="${2:-5}"
   HOOK_SYNC_RESULT="unverified"
   if [ ! -f ".claude/settings.json" ] || [ ! -f ".claude/hooks/$hook_name" ]; then
     if [ -f ".claude/hooks/$hook_name" ]; then
@@ -278,11 +280,12 @@ sync_pretooluse_hook() {
   fi
 
   local added
-  added=$(python3 - "$hook_name" << 'PYTHON_HOOK_SYNC'
+  added=$(python3 - "$hook_name" "$hook_timeout" << 'PYTHON_HOOK_SYNC'
 import json
 import sys
 
 hook_name = sys.argv[1]
+hook_timeout = int(sys.argv[2])
 path = ".claude/settings.json"
 try:
     with open(path, "r", encoding="utf-8") as f:
@@ -293,7 +296,7 @@ try:
     hook_entry = {
         "type": "command",
         "command": f"pwsh -NonInteractive -File .claude/hooks/{hook_name}",
-        "timeout": 5,
+        "timeout": hook_timeout,
     }
 
     def find_entry(matcher):
@@ -348,6 +351,8 @@ sync_pretooluse_hook "git-guard.ps1"
 git_guard_added="$HOOK_SYNC_RESULT"
 sync_pretooluse_hook "sensitive-data-guard.ps1"
 sensitive_guard_added="$HOOK_SYNC_RESULT"
+sync_pretooluse_hook "pr-merge-gate.ps1" 15
+merge_gate_added="$HOOK_SYNC_RESULT"
 
 # Leer CHANGELOG para reportar lo que se aplicó
 echo ""
@@ -377,6 +382,13 @@ elif [ -n "$sensitive_guard_added" ]; then
   echo "sensitive-data-guard.ps1 en PreToolUse: registrado ($sensitive_guard_added) — antes NO estaba enforced"
 else
   echo "sensitive-data-guard.ps1 en PreToolUse: ya estaba registrado"
+fi
+if [ "$merge_gate_added" = "unverified" ]; then
+  echo "pr-merge-gate.ps1 en PreToolUse: NO SE PUDO VERIFICAR (.claude/settings.json o el hook no existen)"
+elif [ -n "$merge_gate_added" ]; then
+  echo "pr-merge-gate.ps1 en PreToolUse: registrado ($merge_gate_added) — antes NO estaba enforced"
+else
+  echo "pr-merge-gate.ps1 en PreToolUse: ya estaba registrado"
 fi
 
 if [ "$CHANNEL" = "plugin" ]; then

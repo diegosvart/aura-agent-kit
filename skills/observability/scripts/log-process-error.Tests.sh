@@ -165,6 +165,45 @@ cd "$FIXTURE_DIR" && bash "$SCRIPT_PATH" "diegosvart/aura-agent-kit" "merge-orde
 line_count=$(wc -l < "$JSONL" 2>/dev/null | tr -d ' ')
 assert_eq "invocaciones sucesivas appendean, no sobreescriben" "2" "$line_count"
 
+# --- Test 7 (L1, Issue #394): 'gate-bypass' y 'gate-block' son parte de la taxonomia ---------
+rm -f "$JSONL"
+output=$(cd "$FIXTURE_DIR" && bash "$SCRIPT_PATH" "diegosvart/aura-agent-kit" "gate-bypass" "regla saltada: R4; motivo: emergencia verificada" "PR #12" 2>&1)
+exit_code=$?
+assert_exit_code "L1: tipo 'gate-bypass' aceptado: exit 0" "0" "$exit_code"
+line=$(tail -1 "$JSONL" 2>/dev/null)
+tipo=$(echo "$line" | python3 -c "import json,sys; print(json.load(sys.stdin)['tipo'])" 2>/dev/null)
+assert_eq "L1: tipo 'gate-bypass' queda registrado" "gate-bypass" "$tipo"
+
+rm -f "$JSONL"
+output=$(cd "$FIXTURE_DIR" && bash "$SCRIPT_PATH" "diegosvart/aura-agent-kit" "gate-block" "bloqueo pr-merge-gate; reglas: R1" "PR #12" 2>&1)
+exit_code=$?
+assert_exit_code "L1: tipo 'gate-block' aceptado: exit 0" "0" "$exit_code"
+
+# --- Test 8 (L2, Issue #394): la taxonomia sigue cerrada -----------------------------------
+rm -f "$JSONL"
+output=$(cd "$FIXTURE_DIR" && bash "$SCRIPT_PATH" "diegosvart/aura-agent-kit" "gate-inventado" "descripcion" 2>&1)
+exit_code=$?
+assert_exit_code "L2: tipo fuera de la taxonomia ('gate-inventado') sigue rechazado: exit 1" "1" "$exit_code"
+
+# --- Test 9 (L3, Issue #394): regresion -- check-process-errors.sh agrega gate-bypass -------
+# check-process-errors.sh es generico por tipo: este test pasa tambien antes del cambio.
+rm -f "$JSONL"
+mkdir -p "$(dirname "$JSONL")"
+for i in 1 2 3; do
+    printf '{"logged_at":"2026-12-02T10:0%s:00Z","session_id":"sess-gate","tipo":"gate-bypass","descripcion":"regla saltada: R4","afectado":"PR #%s","corregido":false}
+' "$i" "$i" >> "$JSONL"
+done
+output=$(cd "$FIXTURE_DIR" && bash "$(dirname "$SCRIPT_PATH")/check-process-errors.sh" 2>&1)
+test_count=$((test_count + 1))
+if echo "$output" | grep -q "PROCESS-ERROR-PATTERN: gate-bypass aparecio 3 veces"; then
+    echo -e "${GREEN}✓ PASS${NC} — L3: check-process-errors.sh agrega tres gate-bypass del mismo session_id"
+    pass_count=$((pass_count + 1))
+else
+    echo -e "${RED}✗ FAIL${NC} — L3: check-process-errors.sh agrega tres gate-bypass del mismo session_id"
+    echo "  Got: $output"
+    fail_count=$((fail_count + 1))
+fi
+
 rm -rf "$FIXTURE_DIR"
 
 echo ""

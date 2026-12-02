@@ -12,10 +12,16 @@
 #   branch-wrong-base       -- rama creada desde el HEAD equivocado
 #   merge-order              -- orden de merge incorrecto
 #   no-retry-after-rejection -- no se reintento una accion tras un rechazo
+#   gate-bypass              -- un humano salto una regla de pr-merge-gate.ps1 (nivel 2,
+#                               AURA_GATE_BYPASS); no es un error del agente (Issue #394)
+#   gate-block               -- pr-merge-gate.ps1 bloqueo un comando; sirve para medir falsos
+#                               positivos del gate (Issue #394)
 #   other                    -- cualquier otro caso, obliga a descripcion libre
+# gate-bypass y gate-block los escribe el propio hook de forma nativa (PowerShell, mismo
+# esquema); se aceptan aca para registro manual y para que check-process-errors.sh los agregue.
 set -uo pipefail
 
-TAXONOMY=("branch-wrong-base" "merge-order" "no-retry-after-rejection" "other")
+TAXONOMY=("branch-wrong-base" "merge-order" "no-retry-after-rejection" "gate-bypass" "gate-block" "other")
 
 if [ "$#" -lt 3 ]; then
   echo "Uso: log-process-error.sh <owner>/<repo> <tipo> \"<descripcion>\" [\"<afectado>\"]" >&2

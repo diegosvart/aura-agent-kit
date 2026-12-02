@@ -90,6 +90,25 @@ write_jsonl_entry "sess-1" "no-retry-after-rejection"
 run_test "3 ocurrencias del mismo tipo en una sola sesion: reporta patron" \
     "PROCESS-ERROR-PATTERN: no-retry-after-rejection aparecio 3 veces en las ultimas 10 sesiones -- considerar /auto-research"
 
+# --- Test 5 (R2-8): gate-block / gate-bypass son eventos del gate, no errores del agente ----
+# (process-error-log.md: un bypass aprobado no es un error del agente; cada bloqueo del hook
+#  pr-merge-gate es el gate funcionando) -- no deben disparar PROCESS-ERROR-PATTERN
+rm -f "$FIXTURE_DIR/.agent/memory/observability/process-errors.jsonl"
+write_jsonl_entry "sess-1" "gate-block"
+write_jsonl_entry "sess-2" "gate-block"
+write_jsonl_entry "sess-3" "gate-block"
+write_jsonl_entry "sess-4" "gate-block"
+write_jsonl_entry "sess-1" "gate-bypass"
+write_jsonl_entry "sess-2" "gate-bypass"
+write_jsonl_entry "sess-3" "gate-bypass"
+run_test "gate-block y gate-bypass repetidos (3+) no reportan patron" ""
+
+# --- Test 6 (R2-8): un tipo de error real sigue reportandose junto a eventos del gate ------
+write_jsonl_entry "sess-1" "branch-wrong-base"
+write_jsonl_entry "sess-2" "branch-wrong-base"
+write_jsonl_entry "sess-3" "branch-wrong-base"
+run_test "un tipo de error real se reporta aunque haya eventos gate-*"     "PROCESS-ERROR-PATTERN: branch-wrong-base aparecio 3 veces en las ultimas 10 sesiones -- considerar /auto-research"
+
 rm -rf "$FIXTURE_DIR"
 
 echo ""

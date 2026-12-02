@@ -185,8 +185,8 @@ output=$(cd "$FIXTURE_DIR" && bash "$SCRIPT_PATH" "diegosvart/aura-agent-kit" "g
 exit_code=$?
 assert_exit_code "L2: tipo fuera de la taxonomia ('gate-inventado') sigue rechazado: exit 1" "1" "$exit_code"
 
-# --- Test 9 (L3, Issue #394): regresion -- check-process-errors.sh agrega gate-bypass -------
-# check-process-errors.sh es generico por tipo: este test pasa tambien antes del cambio.
+# --- Test 9 (L3, Issue #394, ronda 2): check-process-errors.sh NO agrega gate-bypass ---------
+# Un bypass aprobado no es un error del agente (process-error-log.md): 3 gate-bypass no son patron.
 rm -f "$JSONL"
 mkdir -p "$(dirname "$JSONL")"
 for i in 1 2 3; do
@@ -195,11 +195,11 @@ for i in 1 2 3; do
 done
 output=$(cd "$FIXTURE_DIR" && bash "$(dirname "$SCRIPT_PATH")/check-process-errors.sh" 2>&1)
 test_count=$((test_count + 1))
-if echo "$output" | grep -q "PROCESS-ERROR-PATTERN: gate-bypass aparecio 3 veces"; then
-    echo -e "${GREEN}✓ PASS${NC} — L3: check-process-errors.sh agrega tres gate-bypass del mismo session_id"
+if ! echo "$output" | grep -q "gate-bypass"; then
+    echo -e "${GREEN}✓ PASS${NC} — L3: check-process-errors.sh no reporta patron por tres gate-bypass"
     pass_count=$((pass_count + 1))
 else
-    echo -e "${RED}✗ FAIL${NC} — L3: check-process-errors.sh agrega tres gate-bypass del mismo session_id"
+    echo -e "${RED}✗ FAIL${NC} — L3: check-process-errors.sh no reporta patron por tres gate-bypass"
     echo "  Got: $output"
     fail_count=$((fail_count + 1))
 fi

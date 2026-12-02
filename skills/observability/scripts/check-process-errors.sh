@@ -42,7 +42,13 @@ for entry in lines:
         tipo = entry.get("tipo")
         counts[tipo] = counts.get(tipo, 0) + 1
 
+# gate-block / gate-bypass los escribe el hook pr-merge-gate (Issue #394): son eventos del gate,
+# no errores de proceso del agente (process-error-log.md), asi que no forman patrones.
+GATE_EVENT_TYPES = ("gate-block", "gate-bypass")
+
 for tipo, count in counts.items():
+    if tipo in GATE_EVENT_TYPES:
+        continue
     if count >= 3:
         print(f"PROCESS-ERROR-PATTERN: {tipo} aparecio {count} veces en las ultimas 10 sesiones -- considerar /auto-research")
 EOPYTHON

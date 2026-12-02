@@ -391,9 +391,13 @@ function Test-GateMergeSegment {
     }
 
     if (-not $pr) {
+        # Fail-closed por "no resuelto" solo si la palabra-comando es exactamente gh (condicion 2
+        # del challenger): texto citado, heredocs y lineas de prosa que mencionan 'gh pr merge'
+        # no deben trabar comandos legitimos. Si el PR se resuelve, las reglas aplican igual.
         $word = Get-GateInvokedWord -Segment $Segment
-        if ($word -and $word -cne 'gh') {
-            Write-GateLog "INFO pr=? kind=unresolved decision=allow (palabra-comando '$word', texto citado)"
+        if ($word -cne 'gh') {
+            $shown = if ($word) { $word } else { 'indeterminada' }
+            Write-GateLog "INFO pr=? kind=unresolved decision=allow (palabra-comando '$shown', no es gh)"
             return $null
         }
         Write-GateLog "INFO pr=? kind=unresolved decision=block"

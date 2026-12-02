@@ -555,9 +555,15 @@ Describe 'Test-PrMergeGate - pre-filtro y costuras (G25, G25b, G26, condicion 3)
         (Test-PrMergeGate -Command 'G=gh; $G pr merge 12 --squash').decision | Should Be 'block'
     }
 
-    It 'condicion 3: $G pr merge sin poder resolver el PR bloquea (palabra-comando indeterminada)' {
+    It 'condicion 2: palabra-comando indeterminada ($G) y PR sin resolver no bloquea por "no resuelto"' {
         Mock Resolve-PrForGate { $null }
-        (Test-PrMergeGate -Command '$G pr merge 12 --squash').decision | Should Be 'block'
+        Test-PrMergeGate -Command '$G pr merge 12 --squash' | Should Be $null
+    }
+
+    It 'condicion 2: linea con backtick y texto gh pr merge dentro de un script (palabra-comando no es gh) no bloquea' {
+        Mock Resolve-PrForGate { $null }
+        $c = 'old="Mergear con: `gh pr merge 12 --merge` (texto)"'
+        Test-PrMergeGate -Command $c | Should Be $null
     }
 
     It 'G25b: deadline global agotado entre dos merges encadenados bloquea; cada target se resuelve una vez' {

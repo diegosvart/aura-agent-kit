@@ -7,8 +7,10 @@
 # Exit code: 0 siempre (chequeo informativo, nunca bloqueante).
 set -uo pipefail
 
-MAIN_REF=$(git rev-parse --verify main 2>/dev/null || git rev-parse --verify origin/main 2>/dev/null || echo "")
-DEVELOP_REF=$(git rev-parse --verify develop 2>/dev/null || git rev-parse --verify origin/develop 2>/dev/null || echo "")
+# MAIN_REF/DEVELOP_REF se pueden exportar para comparar contra otras refs (cut-release.sh verify
+# usa origin/main y origin/develop, Issue #394); sin ellas el comportamiento es el historico.
+MAIN_REF="${MAIN_REF:-$(git rev-parse --verify main 2>/dev/null || git rev-parse --verify origin/main 2>/dev/null || echo "")}"
+DEVELOP_REF="${DEVELOP_REF:-$(git rev-parse --verify develop 2>/dev/null || git rev-parse --verify origin/develop 2>/dev/null || echo "")}"
 
 if [ -z "$MAIN_REF" ] || [ -z "$DEVELOP_REF" ]; then
   exit 0

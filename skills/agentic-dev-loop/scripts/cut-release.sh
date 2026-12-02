@@ -13,19 +13,27 @@
 #
 # El contenido del CHANGELOG.md (que se agrega, en que lenguaje) es redaccion humana/LLM y no
 # lo genera este script -- solo valida que exista antes de continuar.
+#
+# Issue #394: el subcomando "verify" comprueba, tras el sync-back, que el tag sea ancestro de
+# origin/develop (reusa check-release-drift.sh, no duplica la logica), y los cuerpos de los PRs
+# de release se generan con las 5 secciones que exige validate-pr-body.sh y, en promote y
+# sync-back, con la linea "Mergear con" (el metodo de merge lo exige pr-merge-gate.ps1).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/parse-pr-number.sh"
 
 usage() {
-  echo "Uso: cut-release.sh <changelog-pr|promote|tag|sync-back> <owner>/<repo> <version> [args]" >&2
+  echo "Uso: cut-release.sh <changelog-pr|promote|tag|sync-back|verify> <owner>/<repo> <version> [args]" >&2
   exit 1
 }
 
 SUBCOMMAND="${1:?$(usage)}"
 REPO="${2:?$(usage)}"
 VERSION="${3:?$(usage)}"
+
+BODY_FILE=""
+trap 'if [ -n "$BODY_FILE" ]; then rm -f "$BODY_FILE"; fi' EXIT
 
 case "$SUBCOMMAND" in
 
@@ -86,9 +94,27 @@ PYTHON_PLUGIN_BUMP
     git commit -m "docs(changelog): preparar $VERSION"
     git push -u origin "$branch"
 
+    BODY_FILE=$(mktemp)
+    cat > "$BODY_FILE" << CHANGELOG_BODY_END
+## Qué
+Prepara CHANGELOG.md (y la versión de .claude-plugin/plugin.json, si existe) para el release $VERSION.
+
+## Beneficio
+El release $VERSION parte de un changelog revisado en un PR, no de un commit directo a develop.
+
+## Por qué
+Primer paso del release completo (cut-release.sh changelog-pr, promote, tag, sync-back y verify; ver agents/github.md, Proceso de Release).
+
+## Cómo
+Agrega la sección de $VERSION a CHANGELOG.md y sube la versión del plugin; no toca código.
+
+## Testing
+Cambio solo de documentación y metadatos: sin tests asociados. La ancestría del tag se comprueba al final con \`cut-release.sh verify\`.
+CHANGELOG_BODY_END
+
     pr_output=$(gh pr create --repo "$REPO" --base develop --head "$branch" \
       --title "docs(changelog): preparar $VERSION" \
-      --body "Prepara CHANGELOG.md para el release $VERSION. Parte del release completo (ver cut-release.sh promote/tag/sync-back)." 2>&1) || {
+      --body-file "$BODY_FILE" 2>&1) || {
       echo "$pr_output" >&2
       exit 1
     }
@@ -115,9 +141,29 @@ PYTHON_PLUGIN_BUMP
     git checkout develop
     git pull origin develop --ff-only
 
+    BODY_FILE=$(mktemp)
+    cat > "$BODY_FILE" << PROMOTE_BODY_END
+## Qué
+Promueve develop a main para el release $VERSION.
+
+## Beneficio
+El release $VERSION queda en main con su historia de develop intacta, lista para taguear.
+
+## Por qué
+Segundo paso del release completo (ver agents/github.md, Proceso de Release). El detalle de cambios está en CHANGELOG.md.
+
+## Cómo
+PR de develop hacia main. Squash o rebase rompen la ancestría del tag en develop, por eso el merge debe ser un merge commit. Próximo paso tras mergear: cut-release.sh tag $REPO $VERSION.
+
+Mergear con: \`gh pr merge <número de este PR> --merge\`
+
+## Testing
+Sin cambios de código propios: el contenido ya pasó por los PRs a develop. Tras el sync-back, \`cut-release.sh verify $REPO $VERSION\` comprueba la ancestría del tag.
+PROMOTE_BODY_END
+
     pr_output=$(gh pr create --repo "$REPO" --base main --head develop \
       --title "chore(release): $VERSION" \
-      --body "Ver CHANGELOG.md para el detalle. Proximo paso tras mergear: cut-release.sh tag $REPO $VERSION." 2>&1) || {
+      --body-file "$BODY_FILE" 2>&1) || {
       echo "$pr_output" >&2
       exit 1
     }
@@ -197,9 +243,29 @@ PYTHON_PLUGIN_BUMP
     git merge main --no-edit
     git push -u origin "$branch"
 
+    BODY_FILE=$(mktemp)
+    cat > "$BODY_FILE" << SYNCBACK_BODY_END
+## Qué
+Sync-back de main a develop tras cortar el tag $VERSION.
+
+## Beneficio
+El tag $VERSION queda en la ancestría de develop y git describe informa la versión correcta en los consumidores.
+
+## Por qué
+Sync-back obligatorio tras cortar el tag (ver agents/github.md, Proceso de Release).
+
+## Cómo
+Merge de main en la rama $branch y PR hacia develop.
+
+Mergear con: \`gh pr merge <número de este PR> --merge\`
+
+## Testing
+Sin cambios de código propios. Tras mergear, correr \`cut-release.sh verify $REPO $VERSION\` para comprobar que el tag es ancestro de develop.
+SYNCBACK_BODY_END
+
     pr_output=$(gh pr create --repo "$REPO" --base develop --head "$branch" \
       --title "fix(release): sync-back main a develop tras $VERSION" \
-      --body "Sync-back obligatorio tras cortar el tag $VERSION (ver agents/github.md -> Proceso de Release)." 2>&1) || {
+      --body-file "$BODY_FILE" 2>&1) || {
       echo "$pr_output" >&2
       exit 1
     }
@@ -209,6 +275,33 @@ PYTHON_PLUGIN_BUMP
       exit 1
     fi
     echo "$pr_number"
+    ;;
+
+  verify)
+    git fetch origin --tags --quiet
+    git fetch origin main develop --quiet
+
+    if ! git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+      echo "El tag '$VERSION' no existe (ni local ni en origin) -- correr el paso 'tag' primero." >&2
+      exit 1
+    fi
+
+    drift_script="$SCRIPT_DIR/../../repo-integrity/scripts/check-release-drift.sh"
+    drift_out=$(MAIN_REF=origin/main DEVELOP_REF=origin/develop bash "$drift_script" 2>&1 || true)
+    if echo "$drift_out" | grep -q '^DRIFT'; then
+      echo "$drift_out" >&2
+      echo "VERIFY FALLO: el tag no es ancestro de develop; el sync-back se mergeó como squash/rebase; rehacerlo con merge commit (ver PR #243)." >&2
+      exit 1
+    fi
+
+    describe_tag=$(git describe --tags --abbrev=0 origin/develop 2>/dev/null || echo "")
+    if [ "$describe_tag" != "$VERSION" ]; then
+      echo "VERIFY FALLO: git describe --tags --abbrev=0 origin/develop devuelve '${describe_tag:-<nada>}', se esperaba '$VERSION'." >&2
+      echo "El tag no es el último alcanzable desde develop; si el sync-back se mergeó como squash/rebase, rehacerlo con merge commit (ver PR #243)." >&2
+      exit 1
+    fi
+
+    git describe --tags origin/develop
     ;;
 
   *)

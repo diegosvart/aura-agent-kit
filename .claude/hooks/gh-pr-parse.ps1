@@ -42,11 +42,11 @@ function Get-OriginRepoSlug {
 # preceden al positional -- 'gh pr merge --squash 123' debe resolver el PR 123, no la rama
 # actual (code-review PR #233). Solo los flags de $valueFlags consumen el token siguiente;
 # el resto (--squash, --merge, --rebase, --auto, --admin, --delete-branch, etc.) son booleanos.
-# Los cortos con valor (-R, -t, -b, -F) se comparan con -cin (sensible a mayusculas): -r es
+# Los cortos con valor (-R, -t, -b, -F, -A) se comparan con -cin (sensible a mayusculas): -r es
 # --rebase y -s es --squash, booleanos que no deben consumir el target (Issue #394, G31).
 function Get-MergeTarget {
     param([string]$Segment, [string]$BareText)
-    $valueFlags = @('repo', 'subject', 'body', 'body-file', 'match-head-commit', 'R', 't', 'b', 'F')
+    $valueFlags = @('repo', 'subject', 'body', 'body-file', 'match-head-commit', 'author-email', 'R', 't', 'b', 'F', 'A')
     $tokens = @((Get-SegmentCommandInfo -Segment $Segment).Argv)
 
     $mergeIdx = -1

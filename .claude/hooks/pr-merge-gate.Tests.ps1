@@ -555,15 +555,23 @@ Describe 'Test-PrMergeGate - pre-filtro y costuras (G25, G25b, G26, condicion 3)
         (Test-PrMergeGate -Command 'G=gh; $G pr merge 12 --squash').decision | Should Be 'block'
     }
 
-    It 'condicion 2: palabra-comando indeterminada ($G) y PR sin resolver no bloquea por "no resuelto"' {
+    It 'R2-3: palabra-comando indeterminada ($G) y PR sin resolver bloquea por "no resuelto" (fail-closed)' {
         Mock Resolve-PrForGate { $null }
-        Test-PrMergeGate -Command '$G pr merge 12 --squash' | Should Be $null
+        $r = Test-PrMergeGate -Command '$G pr merge 12 --squash'
+        $r.decision | Should Be 'block'
+        $r.rules[0] | Should Be 'unresolved'
     }
 
-    It 'condicion 2: linea con backtick y texto gh pr merge dentro de un script (palabra-comando no es gh) no bloquea' {
+    It 'R2-3: backtick con gh pr merge dentro de comillas dobles en bash es una sustitucion real: bloquea si no resuelve' {
         Mock Resolve-PrForGate { $null }
         $c = 'old="Mergear con: `gh pr merge 12 --merge` (texto)"'
-        Test-PrMergeGate -Command $c | Should Be $null
+        (Test-PrMergeGate -Command $c).decision | Should Be 'block'
+    }
+
+    It 'R2-3: el mismo texto en la herramienta PowerShell (el backtick es escape, no sustitucion) no bloquea' {
+        Mock Resolve-PrForGate { $null }
+        $c = 'old="Mergear con: `gh pr merge 12 --merge` (texto)"'
+        Test-PrMergeGate -Command $c -PowerShell | Should Be $null
     }
 
     It 'G25b: deadline global agotado entre dos merges encadenados bloquea; cada target se resuelve una vez' {
@@ -613,14 +621,21 @@ Describe 'Test-PrMergeGate - texto citado y heredocs (condicion 2: G32, G33, G33
         Test-PrMergeGate -Command 'echo "gh pr merge 12 --squash"' | Should Be $null
     }
 
-    It 'G33b: una linea de heredoc que empieza literalmente por gh pr merge sigue siendo fail-closed (residuo declarado)' {
+    It 'R2-2: una linea de heredoc (cat) que empieza literalmente por gh pr merge ya no es residuo: el cuerpo del heredoc es texto' {
         $c = "cat <<'EOF'`ngh pr merge 12 --squash`nEOF"
+        Test-PrMergeGate -Command $c | Should Be $null
+    }
+
+    It 'R2-2: el cuerpo de un heredoc entregado a bash si es codigo y se evalua (fail-closed)' {
+        $c = "bash <<'EOF'`ngh pr merge 12 --squash`nEOF"
         (Test-PrMergeGate -Command $c).decision | Should Be 'block'
     }
 
-    It 'G33b: bash -c con un merge real que no se resuelve no se bloquea por no resuelto (palabra-comando bash)' {
+    It 'R2-3: bash -c con un merge real que no se resuelve bloquea por no resuelto (lanzador conocido)' {
         $c = 'bash -c "gh pr merge 12 --squash"'
-        Test-PrMergeGate -Command $c | Should Be $null
+        $r = Test-PrMergeGate -Command $c
+        $r.decision | Should Be 'block'
+        $r.rules[0] | Should Be 'unresolved'
     }
 
     It 'G33b: bash -c con un merge real y PR critico resuelto si se evalua' {
@@ -887,5 +902,366 @@ Describe 'Registro y archivos (condicion 5, decision 2)' {
             $nonAscii = @($bytes | Where-Object { $_ -gt 127 }).Count
             $nonAscii | Should Be 0
         }
+    }
+}
+
+Describe 'R2-1 -R/--repo con host o URL (CRITICO 1: el gate no se saltea)' {
+
+    BeforeEach {
+        Remove-Item Env:\AURA_GATE_BYPASS -ErrorAction SilentlyContinue
+        Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
+        Mock Get-GateLogPath { Join-Path ([System.IO.Path]::GetTempPath()) 'aura-gate-test-noise.log' }
+        Mock Write-GateBypassLog { }
+        Mock Resolve-PrForGate { $prPromote }
+    }
+
+    It 'R2-1: -R github.com/owner/repo (host) sobre release-promote con --squash bloquea' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash -R github.com/diegosvart/aura-agent-kit').decision | Should Be 'block'
+    }
+
+    It 'R2-1: --repo con URL https completa bloquea' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash --repo https://github.com/diegosvart/aura-agent-kit').decision | Should Be 'block'
+    }
+
+    It 'R2-1: URL con sufijo .git y barra final bloquea' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash --repo https://github.com/diegosvart/aura-agent-kit.git/').decision | Should Be 'block'
+    }
+
+    It 'R2-1: sin distinguir mayusculas bloquea' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash -R GitHub.com/DiegoSvart/Aura-Agent-Kit').decision | Should Be 'block'
+    }
+
+    It 'R2-1: forma ssh git@github.com:owner/repo.git bloquea' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash -R git@github.com:diegosvart/aura-agent-kit.git').decision | Should Be 'block'
+    }
+
+    It 'R2-1: -R=valor y -Rvalor (corto pegado) con host bloquean' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash -R=github.com/diegosvart/aura-agent-kit').decision | Should Be 'block'
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash -Rgithub.com/diegosvart/aura-agent-kit').decision | Should Be 'block'
+    }
+
+    It 'R2-1: -R con una variable o sustitucion no se puede comparar con el origin: el gate aplica (fail-closed)' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash -R $REPO').decision | Should Be 'block'
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash --repo "$(cat repo.txt)"').decision | Should Be 'block'
+    }
+
+    It 'R2-1: slug simple igual al origin sigue bloqueando' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --squash --repo diegosvart/aura-agent-kit').decision | Should Be 'block'
+    }
+
+    It 'R2-1: otro repo con host o URL queda fuera de alcance' {
+        Test-PrMergeGate -Command 'gh pr merge 12 --squash -R github.com/otro/repo' | Should Be $null
+        Test-PrMergeGate -Command 'gh pr merge 12 --squash --repo https://github.com/otro/repo.git' | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+    }
+
+    It 'R2-1: al resolver el PR se le pasa el slug normalizado owner/repo' {
+        Test-PrMergeGate -Command 'gh pr merge 12 --merge -R https://github.com/diegosvart/aura-agent-kit.git' | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -ParameterFilter { $RepoSlug -ceq 'diegosvart/aura-agent-kit' } -Scope It
+    }
+
+    It 'R2-1: ConvertTo-GateRepoSlug normaliza esquema, host, usuario y .git' {
+        ConvertTo-GateRepoSlug -Value 'https://github.com/O/R.git' | Should Be 'o/r'
+        ConvertTo-GateRepoSlug -Value 'github.com/o/r' | Should Be 'o/r'
+        ConvertTo-GateRepoSlug -Value 'git@github.com:o/r.git' | Should Be 'o/r'
+        ConvertTo-GateRepoSlug -Value 'o/r' | Should Be 'o/r'
+        ConvertTo-GateRepoSlug -Value 'ssh://git@ghe.example.com/o/r' | Should Be 'o/r'
+    }
+}
+
+Describe 'R2-2 comandos de texto no se evaluan (IMPORTANTE 2: falsos positivos del flujo de release)' {
+
+    BeforeEach {
+        Remove-Item Env:\AURA_GATE_BYPASS -ErrorAction SilentlyContinue
+        Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
+        Mock Get-GateLogPath { Join-Path ([System.IO.Path]::GetTempPath()) 'aura-gate-test-noise.log' }
+        Mock Write-GateBypassLog { }
+        Mock Resolve-PrForGate { $prPromote }
+    }
+
+    $textCases = @(
+        'rg "gh pr merge"',
+        'grep -rn "gh pr merge"',
+        'grep -rn "gh pr merge" agents/github.md',
+        'git log --oneline --grep="gh pr merge"',
+        'git grep -n "gh pr merge"',
+        'Select-String -Path *.md -Pattern "gh pr merge"',
+        'gh search code "gh pr merge"',
+        'echo "gh pr merge 12 --squash"',
+        'Write-Output "gh pr merge 12 --squash"'
+    )
+    foreach ($case in $textCases) {
+        It "R2-2: no evalua '$case'" -TestCases @(@{ case = $case }) {
+            param($case)
+            Test-PrMergeGate -Command $case | Should Be $null
+            Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+        }
+    }
+
+    It 'R2-2: linea de prosa de un heredoc con "Paso 3: gh pr merge 241 --merge, luego verify" no se evalua' {
+        $c = "cat <<'EOF'`nPaso 3: gh pr merge 241 --merge, luego verify`nEOF"
+        Test-PrMergeGate -Command $c | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+    }
+
+    It 'R2-2: gh pr edit --body con heredoc que menciona gh pr merge (incluso al inicio de linea) no se evalua' {
+        $c = "gh pr edit 241 --body `"`$(cat <<'EOF'`nnotas`ngh pr merge 241 --merge`nPaso 3: gh pr merge 241 --merge, luego verify`nEOF`n)`""
+        Test-PrMergeGate -Command $c | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+    }
+
+    It 'R2-2: gh pr edit/view (subcomando determinado que no es merge) no se evalua aunque el texto lo mencione' {
+        Test-PrMergeGate -Command 'gh pr edit 12 --title "doc: gh pr merge 12 --squash"' | Should Be $null
+        Test-PrMergeGate -Command 'gh pr view 12 --json state -q ".state" # gh pr merge' | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+    }
+
+    It 'R2-2: here-string literal de PowerShell con una linea gh pr merge no se evalua' {
+        $c = "`$body = @'`nlinea`ngh pr merge 12 --squash`n'@`nWrite-Output `$body"
+        Test-PrMergeGate -Command $c -PowerShell | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+    }
+
+    It 'R2-2: una sustitucion ejecutable dentro de un comando de texto SI se evalua (git commit -m con $(gh pr merge ...))' {
+        $c = 'git commit -m "$(gh pr merge 12 --squash)"'
+        (Test-PrMergeGate -Command $c).decision | Should Be 'block'
+        Assert-MockCalled Resolve-PrForGate -Times 1 -Scope It
+    }
+
+    It 'R2-2: sustitucion con backticks dentro de echo en bash se evalua' {
+        (Test-PrMergeGate -Command 'echo `gh pr merge 12 --squash`').decision | Should Be 'block'
+    }
+
+    It 'R2-2: gh pr merge real tras un comando de texto en el mismo comando compuesto se evalua' {
+        (Test-PrMergeGate -Command 'rg "x" docs && gh pr merge 12 --squash').decision | Should Be 'block'
+    }
+
+    It 'R2-2: asignacion PowerShell de una cadena con el texto no se evalua, pero $r = gh pr merge si' {
+        Test-PrMergeGate -Command '$msg = "gh pr merge 12 --squash"' -PowerShell | Should Be $null
+        (Test-PrMergeGate -Command '$r = gh pr merge 12 --squash' -PowerShell).decision | Should Be 'block'
+    }
+}
+
+Describe 'R2-3 lanzadores e indeterminados son fail-closed (IMPORTANTE 3: evasiones por palabra-comando)' {
+
+    BeforeEach {
+        Remove-Item Env:\AURA_GATE_BYPASS -ErrorAction SilentlyContinue
+        Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
+        Mock Get-GateLogPath { Join-Path ([System.IO.Path]::GetTempPath()) 'aura-gate-test-noise.log' }
+        Mock Write-GateBypassLog { }
+        Mock Resolve-PrForGate { $null }
+    }
+
+    $launcherCases = @(
+        'echo 241 | xargs -I{} gh pr merge {} --squash',
+        'N=241 bash -c ''gh pr merge $N --squash''',
+        'nohup gh pr merge "$(cat n)" --squash',
+        '$G pr merge 12 --squash',
+        'timeout 30 gh pr merge 12 --squash',
+        'sh -c "gh pr merge 12 --squash"',
+        'pwsh -c "gh pr merge 12 --squash"',
+        'sudo gh pr merge 12 --squash',
+        'env X=1 gh pr merge 12 --squash',
+        '& gh pr merge 12 --squash',
+        'eval "gh pr merge 12 --squash"',
+        'for n in 1 2; do gh pr merge $n --squash; done',
+        'if ($true) { gh pr merge 12 --squash }',
+        '1,2 | ForEach-Object { gh pr merge $_ --squash }'
+    )
+    foreach ($case in $launcherCases) {
+        It "R2-3: PR sin resolver bloquea '$case'" -TestCases @(@{ case = $case }) {
+            param($case)
+            $r = Test-PrMergeGate -Command $case
+            $r.decision | Should Be 'block'
+        }
+    }
+
+    It 'R2-3: un target con expansion ($N, $(...), {}) no llama a gh y bloquea por no resuelto' {
+        Mock Resolve-PrForGate { $prStandard }
+        (Test-PrMergeGate -Command 'N=241 bash -c ''gh pr merge $N --squash''').rules[0] | Should Be 'unresolved'
+        (Test-PrMergeGate -Command 'nohup gh pr merge "$(cat n)" --squash').rules[0] | Should Be 'unresolved'
+        (Test-PrMergeGate -Command 'echo 241 | xargs -I{} gh pr merge {} --squash').rules[0] | Should Be 'unresolved'
+        Assert-MockCalled Resolve-PrForGate -Times 0 -Scope It
+    }
+
+    It 'R2-3: con el PR resuelto, un lanzador aplica las reglas (xargs con numero literal sobre release-promote)' {
+        Mock Resolve-PrForGate { $prPromote }
+        $r = Test-PrMergeGate -Command 'echo x | xargs gh pr merge 12 --squash'
+        $r.decision | Should Be 'block'
+        $r.rules[0] | Should Be 'R1'
+    }
+
+    It 'R2-3: el motivo del bloqueo por no resuelto sugiere usar el numero literal del PR' {
+        (Test-PrMergeGate -Command 'N=241 bash -c ''gh pr merge $N --squash''').reason | Should Match 'numero'
+    }
+
+    It 'R2-3: gh con subcomando indeterminado por expansion (gh pr $C) bloquea' {
+        (Test-PrMergeGate -Command 'C=merge; gh pr $C 12 --squash').decision | Should Be 'block'
+    }
+
+    It 'R2-3: "gh" entre comillas y ruta absoluta siguen siendo gh' {
+        (Test-PrMergeGate -Command '"gh" pr merge 12 --squash').decision | Should Be 'block'
+        (Test-PrMergeGate -Command '/usr/bin/gh pr merge 12 --squash').decision | Should Be 'block'
+    }
+}
+
+Describe 'R2-6 flags con valor y booleanos con = (MENOR 6)' {
+
+    BeforeEach {
+        Remove-Item Env:\AURA_GATE_BYPASS -ErrorAction SilentlyContinue
+        Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
+        Mock Get-GateLogPath { Join-Path ([System.IO.Path]::GetTempPath()) 'aura-gate-test-noise.log' }
+        Mock Write-GateBypassLog { }
+        Mock Resolve-PrForGate { $prSyncBack }
+    }
+
+    It 'R2-6: -A con valor antes del target no consume el target ni el metodo' {
+        Get-MergeTarget -Segment 'gh pr merge -A a@b.c 12 --merge' | Should Be '12'
+        Get-MergeTarget -Segment 'gh pr merge --author-email a@b.c 12 --merge' | Should Be '12'
+        Test-PrMergeGate -Command 'gh pr merge -A a@b.c 12 --merge' | Should Be $null
+        Assert-MockCalled Resolve-PrForGate -ParameterFilter { $Target -ceq '12' } -Scope It
+    }
+
+    It 'R2-6: --author-email con valor y --squash sobre sync-back bloquea por R1, no por no resuelto' {
+        $r = Test-PrMergeGate -Command 'gh pr merge --author-email a@b.c 12 --squash'
+        $r.rules[0] | Should Be 'R1'
+    }
+
+    It 'R2-6: --merge=false -s=true es squash: bloquea' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 --merge=false -s=true').rules[0] | Should Be 'R1'
+    }
+
+    It 'R2-6: --merge=true y --squash=false --merge permiten' {
+        Test-PrMergeGate -Command 'gh pr merge 12 --merge=true' | Should Be $null
+        Test-PrMergeGate -Command 'gh pr merge 12 --squash=false --merge' | Should Be $null
+    }
+
+    It 'R2-6: --admin=false no dispara R4 y --admin=true si' {
+        Mock Resolve-PrForGate { $prStandard }
+        Test-PrMergeGate -Command 'gh pr merge 12 --merge --admin=false' | Should Be $null
+        (Test-PrMergeGate -Command 'gh pr merge 12 --merge --admin=true').rules[0] | Should Be 'R4'
+    }
+
+    It 'R2-6: -m=false y -r=true: rebase' {
+        (Test-PrMergeGate -Command 'gh pr merge 12 -m=false -r=true').rules[0] | Should Be 'R1'
+    }
+}
+
+Describe 'R2-7 deadline del gate (MENOR 7)' {
+
+    It 'R2-7: el deadline global por defecto es 10000 ms (deja margen al arranque de pwsh dentro del timeout de 15 s)' {
+        $script:GateDeadlineMs | Should Be 10000
+        $param = (Get-Command Test-PrMergeGate).ScriptBlock.Ast.Body.ParamBlock.Parameters |
+            Where-Object { $_.Name.VariablePath.UserPath -eq 'DeadlineMs' }
+        $param.DefaultValue.Extent.Text | Should Be '$script:GateDeadlineMs'
+    }
+}
+
+Describe 'R2-4 R0 por REST con endpoint construido por expansion (MENOR 4: se bloquea)' {
+
+    BeforeEach {
+        Remove-Item Env:\AURA_GATE_BYPASS -ErrorAction SilentlyContinue
+        Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
+        Mock Get-GateLogPath { Join-Path ([System.IO.Path]::GetTempPath()) 'aura-gate-test-noise.log' }
+        Mock Write-GateBypassLog { }
+        Mock Resolve-PrForGate { $prStandard }
+    }
+
+    It 'R2-4: EP=repos/o/r/pulls/241/merge; gh api -X PUT "$EP" bloquea (R0)' {
+        $r = Test-PrMergeGate -Command 'EP=repos/o/r/pulls/241/merge; gh api -X PUT "$EP"'
+        $r.decision | Should Be 'block'
+        $r.rules[0] | Should Be 'R0'
+    }
+
+    It 'R2-4: gh api -X PUT $EP y --method=PUT $EP bloquean' {
+        (Test-PrMergeGate -Command 'gh api -X PUT $EP').rules[0] | Should Be 'R0'
+        (Test-PrMergeGate -Command 'gh api --method=PUT "$EP"').rules[0] | Should Be 'R0'
+    }
+
+    It 'R2-4: POST implicito (-f) a un endpoint que termina en expansion bloquea' {
+        (Test-PrMergeGate -Command 'gh api "$EP" -f merge_method=squash').rules[0] | Should Be 'R0'
+    }
+
+    It 'R2-4: GET con endpoint en variable no se toca' {
+        Test-PrMergeGate -Command 'gh api $EP' | Should Be $null
+        Test-PrMergeGate -Command 'gh api -X GET "$EP"' | Should Be $null
+    }
+
+    It 'R2-4: endpoint con expansion cuyo final es un literal distinto de merge/merges no se toca (comments, labels)' {
+        Test-PrMergeGate -Command 'gh api repos/o/r/issues/$N/comments -f body=x' | Should Be $null
+        Test-PrMergeGate -Command 'gh api -X PUT repos/$R/issues/$N/labels' | Should Be $null
+    }
+}
+
+Describe 'R2-5 alias de gh (MENOR 5: se bloquea la creacion; el alias ya existente es residuo)' {
+
+    BeforeEach {
+        Remove-Item Env:\AURA_GATE_BYPASS -ErrorAction SilentlyContinue
+        Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
+        Mock Get-GateLogPath { Join-Path ([System.IO.Path]::GetTempPath()) 'aura-gate-test-noise.log' }
+        Mock Write-GateBypassLog { }
+        Mock Resolve-PrForGate { $prStandard }
+    }
+
+    It "R2-5: gh alias set m 'pr merge' bloquea (R0)" {
+        $r = Test-PrMergeGate -Command "gh alias set m 'pr merge'"
+        $r.decision | Should Be 'block'
+        $r.rules[0] | Should Be 'R0'
+    }
+
+    It 'R2-5: gh alias set con --shell y merge, o con expansion, bloquea' {
+        (Test-PrMergeGate -Command 'gh alias set --shell m "gh pr merge $1 --squash"').rules[0] | Should Be 'R0'
+        (Test-PrMergeGate -Command 'gh alias set m "$CMD"').rules[0] | Should Be 'R0'
+    }
+
+    It 'R2-5: gh alias import (archivo no inspeccionable) bloquea' {
+        (Test-PrMergeGate -Command 'gh alias import aliases.yml').rules[0] | Should Be 'R0'
+    }
+
+    It 'R2-5: gh alias list y un alias que no menciona merge no se tocan' {
+        Test-PrMergeGate -Command 'gh alias list' | Should Be $null
+        Test-PrMergeGate -Command "gh alias set co 'pr checkout'" | Should Be $null
+    }
+}
+
+Describe 'R2-9 apply-update.sh: sync_pretooluse_hook se ejecuta de verdad (MENOR 9)' {
+
+    It 'R2-9: registra pr-merge-gate.ps1 con timeout 15 en Bash y PowerShell de un settings.json de consumidor' {
+        $dir = New-GateTempDir
+        $hooks = Join-Path $dir '.claude\hooks'
+        New-Item -ItemType Directory -Path $hooks -Force | Out-Null
+        Set-Content -Path (Join-Path $hooks 'pr-merge-gate.ps1') -Value '# stub' -Encoding ASCII
+        Set-Content -Path (Join-Path $dir '.claude\settings.json') -Value '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"pwsh -File x.ps1","timeout":5}]}]}}' -Encoding ASCII
+        $script = (Join-Path $script:RepoRoot 'skills\harness-update\scripts\apply-update.sh') -replace '\\', '/'
+        $dirSh = $dir -replace '\\', '/'
+        $driver = Join-Path $dir 'driver.sh'
+        $body = "set -u`nfn=`$(sed -n '/^sync_pretooluse_hook() {/,/^}/p' '$script')`neval `"`$fn`"`ncd '$dirSh'`nsync_pretooluse_hook pr-merge-gate.ps1 15`necho RESULT=`$HOOK_SYNC_RESULT`n"
+        [System.IO.File]::WriteAllText($driver, $body.Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        $bash = 'bash'
+        $found = @(Get-Command bash -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'Windows' })
+        if ($found.Count -gt 0) { $bash = $found[0].Source }
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $bash
+        $psi.Arguments = '"' + ($driver -replace '\\', '/') + '"'
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.UseShellExecute = $false
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $outTask = $p.StandardOutput.ReadToEndAsync()
+        $errTask = $p.StandardError.ReadToEndAsync()
+        $finished = $p.WaitForExit(60000)
+        if (-not $finished) { try { $p.Kill() } catch { } }
+        $finished | Should Be $true
+        $p.ExitCode | Should Be 0
+        $outTask.Result | Should Match 'RESULT=.*PowerShell'
+        $s = Get-Content (Join-Path $dir '.claude\settings.json') -Raw | ConvertFrom-Json
+        foreach ($m in @('Bash', 'PowerShell')) {
+            $entry = @($s.hooks.PreToolUse | Where-Object { $_.matcher -eq $m })
+            $entry.Count | Should Be 1
+            $h = @($entry[0].hooks | Where-Object { $_.command -match 'pr-merge-gate\.ps1' })
+            $h.Count | Should Be 1
+            $h[0].timeout | Should Be 15
+        }
+        @($s.hooks.PreToolUse | Where-Object { $_.matcher -eq 'Bash' })[0].hooks.Count | Should Be 2
     }
 }

@@ -94,6 +94,11 @@
           },
           {
             "type": "command",
+            "command": "pwsh -NonInteractive -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-merge-gate.ps1\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
             "command": "pwsh -NonInteractive -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/checkout-lock-guard.ps1\"",
             "timeout": 5
           },
@@ -121,6 +126,11 @@
             "type": "command",
             "command": "pwsh -NonInteractive -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-base-guard.ps1\"",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "pwsh -NonInteractive -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-merge-gate.ps1\"",
+            "timeout": 15
           },
           {
             "type": "command",

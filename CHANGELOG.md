@@ -126,7 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   un repo consumidor de Aura desde cero (directorio local, clonado del remoto, submodule
   pinneado a un tag, hooks, identidad, `.gitignore`, stack de sesión y primer push), dejándolo
   listo para arrancar `claude .` sin fricción. Formaliza el procedimiento manual ya ejecutado
-  en dos scaffolds reales (`aura-harness-diagrams`, `ebi-insight-power-apps`).
+  en dos scaffolds reales (`aura-harness-diagrams`, `cliente-power-apps`).
 - `protocols/session_start.md`: Paso 0 (recuperación de contexto Engram) ahora es obligatorio
   y bloqueante, corre siempre con fallback explícito a `current-session.json`. Gathering
   determinístico extendido a 16 ítems (visibilidad del repo, PRs abiertas, 4 scripts de

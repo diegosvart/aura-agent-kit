@@ -2,12 +2,12 @@
 status: done
 ---
 
-# Plan — Setup inicial `ebi-insight-power-apps`
+# Plan — Setup inicial `cliente-power-apps`
 
 ## Context
 
-Repo remoto ya existe en GitHub: `diegosvart/ebi-insight-power-apps`, **privado, vacío** (sin
-commits, sin rama default). Directorio local `C:\repos\ebi-insight-power-apps` **no existe
+Repo remoto ya existe en GitHub: `diegosvart/cliente-power-apps`, **privado, vacío** (sin
+commits, sin rama default). Directorio local `C:\repos\cliente-power-apps` **no existe
 todavía** (verificado 2026-09-06).
 
 **Decisiones ya tomadas con el usuario:**
@@ -34,7 +34,7 @@ Aplicado a este proyecto:
 
 1. **Paso 0 (decisiones):** ya resueltas arriba, salvo rama default — confirmar con el usuario
    al arrancar la ejecución.
-2. **Paso 1-2:** verificar prerrequisitos (`gh repo view diegosvart/ebi-insight-power-apps`,
+2. **Paso 1-2:** verificar prerrequisitos (`gh repo view diegosvart/cliente-power-apps`,
    directorio local libre) y clonar.
 3. **Paso 3:** `git submodule add https://github.com/diegosvart/aura-agent-kit.git .aura`,
    pinnear a `v2.7.0` (o el tag más reciente si ya hay uno nuevo al momento de ejecutar —
@@ -47,10 +47,10 @@ Aplicado a este proyecto:
 6. **Paso 7:** commit + push a la rama default confirmada.
 7. **Paso 8-9:** verificación (submodule pinneado, plugin registrado, commit en origin,
    `AGENTS.local.md` en la raíz) y handoff — informar que ya se puede correr `claude .` desde
-   `C:\repos\ebi-insight-power-apps`.
+   `C:\repos\cliente-power-apps`.
 
 ## Archivos/acciones críticas
-- `C:\repos\ebi-insight-power-apps\.aura` (submodule, pinnear a tag vigente al momento de
+- `C:\repos\cliente-power-apps\.aura` (submodule, pinnear a tag vigente al momento de
   ejecutar)
 - `CLAUDE.md`, `AGENTS.local.md`, `.gitignore`, `.claude/settings.json`, `.claude/hooks/*.ps1`
 - `.agent/memory/session-stack.json`

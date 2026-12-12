@@ -697,8 +697,8 @@ worktrees (ver `docs/aura/specs/2026-09-18-worktree-lifecycle-gaps-design.md` pa
 **2026-09-18 — Evidencia real de carga fija en session_start + propuesta de agente
 especializado de repo/git:**
 - El usuario aportó una captura de pantalla (guardada localmente, no versionada, en
-  `output/evidencia-session-start-carga-fija-ebi-insight.jpg`) de una sesión en OTRO repo
-  consumidor (`ebi-insight-power-apps`) donde `session_start` carga, antes de la primera
+  `output/evidencia-session-start-carga-fija-cliente.jpg`) de una sesión en OTRO repo
+  consumidor (`cliente-power-apps`) donde `session_start` carga, antes de la primera
   interacción útil, una cadena fija de 11 archivos (`CLAUDE.md`, `AGENTS.md`, `router.md`, las 6
   reglas de `.aura/rules/`, `data-safety.md`, `sensitive-data-safety.md`) más varios comandos de
   shell (gh auth, fetch, salud de ramas) — coincide exactamente con el síntoma ya descrito
@@ -708,7 +708,7 @@ especializado de repo/git:**
   `.aura\rules\harness-core.md` — podría ser una recurrencia del bug de resolución de imports ya
   investigado en Issues #297/#298/#299 (el import se resuelve relativo al archivo que importa),
   si ese repo consumidor sigue pinneado a una versión de `.aura` anterior al fix. Pendiente:
-  confirmar versión de `.aura` en `ebi-insight-power-apps` antes de asumir que es el mismo bug.
+  confirmar versión de `.aura` en `cliente-power-apps` antes de asumir que es el mismo bug.
 - **Precisión del usuario sobre el enfoque:** no se trata de eliminar la carga, sino de
   secuenciarla — "capturar el flujo primero y luego comenzar a cargar las herramientas que se
   deben utilizar en [ese] contexto". Es decir, un primer paso barato que identifica qué tipo de

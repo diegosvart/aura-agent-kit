@@ -4,7 +4,7 @@
 # Bloquea `git push`, `gh pr create`, y `gh repo edit` cuando la cuenta activa de `gh auth status --active`
 # no coincide con la cuenta esperada declarada en `.agent/memory/repo-classification.json`.
 #
-# Por qué existe: Issue #323 — incidente real donde la cuenta gh cambió de `diegosvart` a `ServiciosTIebi`
+# Por qué existe: Issue #323 — incidente real donde la cuenta gh cambió de `diegosvart` a `cuenta-corporativa`
 # en medio de una sesión, sin bloqueo de operaciones de escritura remota. El cambio de cuenta implica
 # cambio de permisos (admin:enterprise, admin:org, delete_repo) — no detectar esto es un riesgo de seguridad.
 #

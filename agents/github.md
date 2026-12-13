@@ -156,9 +156,9 @@ visible en la UI. Tres dimensiones independientes, aplicables a cualquier repo p
 
 | Dimensión | Valores | Ejemplo |
 |-----------|---------|---------|
-| Ownership | `personal` / `<empresa>-copropiedad` | `ebi-copropiedad` |
+| Ownership | `personal` / `<empresa>-copropiedad` | `acme-copropiedad` |
 | Dominio/stack | `frontend`, `backend`, `automation`, `ml`, `mobile`, `infra`, etc. (catálogo abierto) | `automation` |
-| Nombre de repo nuevo (no es topic) | `<empresa>-<proyecto>` (corporativo) / nombre directo (personal) | `ebi-facturacion-app` |
+| Nombre de repo nuevo (no es topic) | `<empresa>-<proyecto>` (corporativo) / nombre directo (personal) | `acme-facturacion-app` |
 
 **Un topic es declarativo, no un instrumento legal de cesión de propiedad intelectual.** Si la
 copropiedad implica trazabilidad legal real (ej. trabajo pagado por la compañía), eso requiere

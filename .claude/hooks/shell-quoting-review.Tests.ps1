@@ -46,13 +46,13 @@ Describe 'Test-GhAccountGuard - palabras no adyacentes y continuacion de linea (
     foreach ($c in $script:GhAccountBypass) {
         It "bloquea con cuenta distinta: $($c -replace "`n", '<NL>')" {
             Mock Get-ExpectedGhAccount { 'diegosvart' }
-            Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+            Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
             (Test-GhAccountGuard -Command $c).decision | Should Be 'block'
         }
     }
     It 'no bloquea comandos git inocuos con redirecciones' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         Test-GhAccountGuard -Command 'git status 2>&1' | Should Be $null
         Test-GhAccountGuard -Command 'git log --oneline > /dev/null' | Should Be $null
     }
@@ -120,13 +120,13 @@ Describe 'Ronda 2 del review #370 - redireccion que consume --base, CRLF y subco
     foreach ($c in $acct) {
         It "gh-account bloquea: $(($c -replace "`r", '<CR>') -replace "`n", '<NL>')" {
             Mock Get-ExpectedGhAccount { 'diegosvart' }
-            Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+            Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
             (Test-GhAccountGuard -Command $c).decision | Should Be 'block'
         }
     }
     It 'no sobre-bloquea usos legitimos con variables' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         Mock Get-OriginRepoSlug { 'diegosvart/aura-agent-kit' }
         Test-GhAccountGuard -Command 'git -C $dir status' | Should Be $null
         Test-GhAccountGuard -Command 'git commit -m "$msg"' | Should Be $null

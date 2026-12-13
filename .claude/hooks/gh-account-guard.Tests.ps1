@@ -1,7 +1,7 @@
 # gh-account-guard.Tests.ps1 — Pester 3.4.0
 #
 # Cubre Issue #323: enforcement duro de cuenta git/gh por repo.
-# El incidente real: cambio de cuenta gh de `diegosvart` a `ServiciosTIebi` en medio de sesion,
+# El incidente real: cambio de cuenta gh de `diegosvart` a `cuenta-corporativa` en medio de sesion,
 # sin bloqueo de operaciones de escritura remota (git push, gh pr create, gh repo edit).
 #
 # Dot-sourcea el hook para invocar Test-GhAccountGuard directamente, mockeando
@@ -15,16 +15,16 @@ Describe 'Test-GhAccountGuard - cambio de cuenta en medio de sesion (Issue #323,
 
     It 'bloquea git push cuando la cuenta activa no coincide con expected_gh_account' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git push origin develop'
         $result.decision | Should Be 'block'
         $result.reason | Should Match 'diegosvart'
-        $result.reason | Should Match 'ServiciosTIebi'
+        $result.reason | Should Match 'cuenta-corporativa'
     }
 
     It 'bloquea gh pr create cuando la cuenta activa no coincide con expected_gh_account' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'gh pr create --base develop'
         $result.decision | Should Be 'block'
         $result.reason | Should Match 'account mismatch'
@@ -32,7 +32,7 @@ Describe 'Test-GhAccountGuard - cambio de cuenta en medio de sesion (Issue #323,
 
     It 'bloquea gh repo edit cuando la cuenta activa no coincide con expected_gh_account' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'gh repo edit --private'
         $result.decision | Should Be 'block'
     }
@@ -53,14 +53,14 @@ Describe 'Test-GhAccountGuard - cambio de cuenta en medio de sesion (Issue #323,
 
     It 'permite operacion cuando expected_gh_account no esta declarado (fail-open con advertencia)' {
         Mock Get-ExpectedGhAccount { $null }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git push origin develop'
         $result | Should Be $null
     }
 
     It 'ignora comandos que no son operaciones de escritura remota' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git status'
         $result | Should Be $null
         $result2 = Test-GhAccountGuard -Command 'gh issue list'
@@ -72,28 +72,28 @@ Describe 'Test-GhAccountGuard - segmentacion y texto entre comillas (Issue #346)
 
     It 'no bloquea cuando "git push" aparece solo como texto dentro de --body' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'gh issue create --title x --body "ejemplo: git push origin x"'
         $result | Should Be $null
     }
 
     It 'no bloquea cuando "gh pr create" aparece solo como texto entre comillas simples' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command "echo 'gh pr create' && ls"
         $result | Should Be $null
     }
 
     It 'sigue bloqueando un git push real encadenado tras otro comando' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'echo ok && git push origin x'
         $result.decision | Should Be 'block'
     }
 
     It 'sigue bloqueando un git push real aunque otro segmento tenga texto entre comillas' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'echo "hola" ; git push origin x'
         $result.decision | Should Be 'block'
     }
@@ -103,105 +103,105 @@ Describe 'Test-GhAccountGuard - comandos entre comillas que si se ejecutan (Issu
 
     It 'bloquea git push dentro de bash -c "..."' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'bash -c "git push origin x"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea gh pr create dentro de pwsh -Command "..."' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'pwsh -Command "gh pr create --fill"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de sh -c con comillas simples' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command "sh -c 'git push origin x'"
         $result.decision | Should Be 'block'
     }
 
     It 'no bloquea git commit -m con prefijo FOO="a b" y "git push" como texto (Issue #368)' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'FOO="a b" git commit -m "fix: no git push aqui"'
         $result | Should Be $null
     }
 
     It 'no bloquea git commit -am con "git push" como texto del mensaje' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git commit -am "fix: no git push aqui"'
         $result | Should Be $null
     }
 
     It 'no bloquea gh issue close --comment con "git push" como texto' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'gh issue close 5 --comment "ya hice git push"'
         $result | Should Be $null
     }
 
     It 'no bloquea git commit -m con "git push" como texto del mensaje' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git commit -m "docs: explica git push"'
         $result | Should Be $null
     }
 
     It 'bloquea git push dentro de pwsh -Comm "..." (abreviatura de -Command)' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'pwsh -Comm "git push origin x"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de pwsh -com "..." (abreviatura en minuscula)' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'pwsh -com "git push origin x"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de sudo -b "..." (flag corto no free-text)' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'sudo -b "git push origin x"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de $(...) en el mensaje de git commit -m' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git commit -m "$(git push origin x)"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de backticks en el mensaje de git commit -m' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git commit -m "`git push origin x`"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de bash -xt "..." (flag corto fuera de -m/-b/-t)' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'bash -xt "git push origin x"'
         $result.decision | Should Be 'block'
     }
 
     It 'bloquea git push dentro de sudo -m "..." (-m de un comando que no es git/gh)' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'sudo -m "git push origin x"'
         $result.decision | Should Be 'block'
     }
 
     It 'sigue sin bloquear git commit -am con git push como texto plano' {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
         $result = Test-GhAccountGuard -Command 'git commit -am "docs: git push"'
         $result | Should Be $null
     }
@@ -211,7 +211,7 @@ Describe 'Test-GhAccountGuard - prefijos y segmentos con comillas (review PR #36
 
     BeforeEach {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
     }
 
     It 'no bloquea VAR=x git commit -m con git push como texto' {
@@ -259,7 +259,7 @@ Describe 'Test-GhAccountGuard - separadores & y salto de linea (review 2 PR #366
 
     BeforeEach {
         Mock Get-ExpectedGhAccount { 'diegosvart' }
-        Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+        Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
     }
 
     It 'bloquea sudo -b con git push real tras git status & (background)' {
@@ -365,7 +365,7 @@ Describe 'Test-GhAccountGuard - palabra-comando con comillas o escapes (Issue #3
     foreach ($c in $cases) {
         It "bloquea con cuenta distinta: $c" {
             Mock Get-ExpectedGhAccount { 'diegosvart' }
-            Mock Get-ActiveGhAccount { 'ServiciosTIebi' }
+            Mock Get-ActiveGhAccount { 'cuenta-corporativa' }
             (Test-GhAccountGuard -Command $c).decision | Should Be 'block'
         }
     }
@@ -376,7 +376,7 @@ Describe 'Test-GhAccountGuard - matriz prefijo x wrapper x cola (Issue #370, gru
     It 'vacia solo cuando la cola es git/gh y el prefijo es reconocible; en el resto bloquea' {
         function Get-ProjectRoot { 'C:proyecto' }
         function Get-ExpectedGhAccount { 'diegosvart' }
-        function Get-ActiveGhAccount { 'ServiciosTIebi' }
+        function Get-ActiveGhAccount { 'cuenta-corporativa' }
         $violations = New-Object System.Collections.Generic.List[string]
         foreach ($case in (Get-MatrixCases -Payload 'git push origin main')) {
             $r = Test-GhAccountGuard -Command $case.Command

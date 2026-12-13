@@ -10,7 +10,7 @@ description: Crea un nuevo repositorio consumidor del harness Aura de punta a pu
 > corra `protocols/session_start.md` sin errores desde el primer momento.
 > **Comando asociado:** `/new-project`
 > **Origen:** procedimiento validado manualmente en dos scaffolds reales (`aura-harness-diagrams`,
-> 2026-09-05; `ebi-insight-power-apps`, 2026-09-06) — formalizado acá para no repetir el
+> 2026-09-05; `cliente-power-apps`, 2026-09-06) — formalizado acá para no repetir el
 > levantamiento de `QUICKSTART.md`/`install.sh` cada vez.
 
 ---

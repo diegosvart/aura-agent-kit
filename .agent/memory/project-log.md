@@ -125,7 +125,7 @@ vacío → directorio local, submodule `.aura` pinneado a un tag concreto, hooks
 `.gitignore`, `session-stack.json`, primer commit+push), dejándolo listo para arrancar
 `claude .` sin fricción.
 **Por qué importa:** Formaliza un procedimiento ya ejecutado manualmente dos veces
-(`aura-harness-diagrams` 2026-09-05, `ebi-insight-power-apps` 2026-09-06) — evita rehacer el
+(`aura-harness-diagrams` 2026-09-05, `cliente-power-apps` 2026-09-06) — evita rehacer el
 levantamiento de `QUICKSTART.md`/`install.sh` cada vez que se crea un proyecto nuevo.
 **Hallazgo corregido en la misma PR:** `doc-guardian` encontró que `QUICKSTART.md` y
 `README.md` documentaban solo 3 hooks en `PreToolUse`/desinstalar, pero

@@ -399,7 +399,7 @@ idea [021] (mecanismo de validacion/seguimiento de errores del agente).
 **Estado:** raw
 **Capturado:** 2026-09-07
 **Contexto:** El usuario detectó una vulnerabilidad real en vivo: durante esta misma sesión la
-cuenta `gh` activa cambió de `diegosvart` (personal) a `ServiciosTIebi` (corporativa, token con
+cuenta `gh` activa cambió de `diegosvart` (personal) a `cuenta-corporativa` (corporativa, token con
 scopes `admin:enterprise`/`admin:org`/`delete_repo`) sin que nada en el harness lo detectara ni
 bloqueara. Hoy el único control es el topic de GitHub `personal`/`<empresa>-copropiedad`
 (`agents/github.md` → "Convención de Topics de GitHub", Issue #201) — es **declarativo**, se lee
